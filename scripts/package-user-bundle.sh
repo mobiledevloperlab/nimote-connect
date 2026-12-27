@@ -218,14 +218,22 @@ Chinese: docs/guides/user-guide.md ; English: docs/guides/user-guide.en.md
 BUILD.json identifies the binary and linked modules. Root license texts are in licenses/.
 README
 } > "$bundle_dir/README.txt"
-(
-  cd "$bundle_dir"
-  if command -v sha256sum >/dev/null; then
-    find . -type f ! -path './SHA256SUMS' -exec sha256sum {} \; > SHA256SUMS
-  else
-    find . -type f ! -path './SHA256SUMS' -exec shasum -a 256 {} \; > SHA256SUMS
-  fi
-)
+"${PYTHON:-python3}" - "$bundle_dir" <<'PY_MANIFEST'
+from hashlib import sha256
+from pathlib import Path
+import sys
+
+root = Path(sys.argv[1])
+manifest_path = root / "SHA256SUMS"
+with manifest_path.open("w", encoding="utf-8", newline="\n") as manifest:
+    for path in sorted(root.rglob("*")):
+        if path != manifest_path and path.is_file():
+            digest = sha256()
+            with path.open("rb") as source:
+                for chunk in iter(lambda: source.read(1024 * 1024), b""):
+                    digest.update(chunk)
+            manifest.write(f"{digest.hexdigest()}  ./{path.relative_to(root).as_posix()}\n")
+PY_MANIFEST
 if [[ "$target_os" == windows ]]; then
   "${PYTHON:-python3}" - "$bundle_dir" "$archive" <<'PY'
 from pathlib import Path
@@ -242,9 +250,17 @@ else
   # BSD tar otherwise writes AppleDouble metadata as unlisted ._ files.
   COPYFILE_DISABLE=1 tar -C "$staging_dir" -czf "$archive" "$bundle_name"
 fi
-if command -v sha256sum >/dev/null; then
-  (cd "$output_dir" && sha256sum "$bundle_name$extension" > "$bundle_name$extension.sha256")
-else
-  (cd "$output_dir" && shasum -a 256 "$bundle_name$extension" > "$bundle_name$extension.sha256")
-fi
+"${PYTHON:-python3}" - "$archive" <<'PY_CHECKSUM'
+from hashlib import sha256
+from pathlib import Path
+import sys
+
+archive = Path(sys.argv[1])
+digest = sha256()
+with archive.open("rb") as source:
+    for chunk in iter(lambda: source.read(1024 * 1024), b""):
+        digest.update(chunk)
+with archive.with_name(archive.name + ".sha256").open("w", encoding="utf-8", newline="\n") as checksum:
+    checksum.write(f"{digest.hexdigest()}  {archive.name}\n")
+PY_CHECKSUM
 echo "Created $archive"

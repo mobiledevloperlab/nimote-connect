@@ -141,7 +141,7 @@ def audit(archive, require_obfuscated=False, require_connect_license=False):
               else "nimotehost-gui-" if desktop else "nimotehost-")
     check(prefix.startswith(flavor), "unrecognized archive filename")
     version = prefix.removeprefix(flavor)
-    sidecar = archive.with_name(archive.name + ".sha256").read_text().split()
+    sidecar = archive.with_name(archive.name + ".sha256").read_text(encoding="utf-8").split()
     with archive.open("rb") as source:
         check(sidecar == [file_hash(source), archive.name],
               "archive sidecar mismatch")
@@ -153,7 +153,7 @@ def audit(archive, require_obfuscated=False, require_connect_license=False):
     binary = host_root + ("nimotehost.exe" if os_name == "windows" else "nimotehost")
     host_version = version
     if commercial:
-        host_release_version = (Path(__file__).resolve().parents[1] / "config/host-release-version.txt").read_text().strip()
+        host_release_version = (Path(__file__).resolve().parents[1] / "config/host-release-version.txt").read_text(encoding="utf-8").strip()
         host_version = f"{host_release_version}+connect.{version}"
     deps = check_build(host, digests, binary,
                        (CONNECT if commercial else HOST) + "/cmd/nimotehost",
@@ -172,7 +172,7 @@ def audit(archive, require_obfuscated=False, require_connect_license=False):
         if require_connect_license:
             check(all(name in digests for name in ("LICENSE", "NOTICE")),
                   "missing Nimote Connect license or notice")
-        pin = (Path(__file__).resolve().parents[1] / "config/host-source-revision.txt").read_text().strip()
+        pin = (Path(__file__).resolve().parents[1] / "config/host-source-revision.txt").read_text(encoding="utf-8").strip()
         check(any(module == HOST and version.endswith("-" + pin[:12]) for module, version in deps),
               "commercial Host Go module pin mismatch")
         connect = json.loads(metadata["BUILD.json"])

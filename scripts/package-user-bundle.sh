@@ -94,7 +94,7 @@ if [[ ! "$version" =~ ^[0-9][A-Za-z0-9._-]*$ ]]; then
   echo "Invalid version" >&2; exit 2
 fi
 bundle_prefix="nimote-connect"
-if "$desktop"; then bundle_prefix="nimote-connect-commercial"; fi
+if "$desktop"; then bundle_prefix="nimote-connect-gui"; fi
 bundle_name="$bundle_prefix-$version-$platform"
 archive="$output_dir/$bundle_name$extension"
 if [[ -e "$archive" ]]; then

@@ -53,7 +53,7 @@ def expected_archives(version):
         for arch in ("amd64", "arm64"):
             extension = "zip" if system == "windows" else "tar.gz"
             yield f"nimote-connect-{version}-{system}-{arch}.{extension}"
-            yield f"nimote-connect-commercial-{version}-{system}-{arch}.{extension}"
+            yield f"nimote-connect-gui-{version}-{system}-{arch}.{extension}"
 
 
 def verify_assets(directory, version):
@@ -132,7 +132,7 @@ def main():
         artifact_dir = scratch / "artifacts"
         subprocess.run([
             "gh", "run", "download", run_id, "--repo", repo, "--dir", str(artifact_dir),
-            "--pattern", f"nimote-connect-commercial-{version}-*",
+            "--pattern", f"nimote-connect-bundle-{version}-*",
         ], check=True)
         assets = verify_assets(artifact_dir, version)
         notes = subprocess.run(

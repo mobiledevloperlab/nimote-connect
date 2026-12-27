@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Add the commercial application and Connect page to the pinned Host GUI."""
+"""Add the NimoteConn application and Connect page to the pinned Host GUI."""
 import json
 from pathlib import Path
 import re

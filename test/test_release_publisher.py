@@ -37,8 +37,8 @@ class ReleasePublisherTests(unittest.TestCase):
         version = "1.2.4"
         archives = list(PUBLISH["expected_archives"](version))
         self.assertEqual(len(archives), 12)
-        self.assertIn("nimote-connect-commercial-1.2.4-windows-amd64.zip", archives)
-        self.assertIn("nimote-connect-commercial-1.2.4-windows-arm64.zip", archives)
+        self.assertIn("nimote-connect-gui-1.2.4-windows-amd64.zip", archives)
+        self.assertIn("nimote-connect-gui-1.2.4-windows-arm64.zip", archives)
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
             for name in archives:

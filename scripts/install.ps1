@@ -49,7 +49,7 @@ foreach ($path in @($sourceConnect, $sourceHost, (Join-Path $root 'host\SHA256SU
     if (-not $verified.ContainsKey($path)) { throw "Missing required bundle checksum: $path" }
 }
 Invoke-Program $sourceConnect @('version') | Out-Null
-if ((Invoke-Program $sourceHost @('version')) -notlike 'nimotehost *+connect.*') { throw 'Invalid commercial Host executable.' }
+if ((Invoke-Program $sourceHost @('version')) -notlike 'nimotehost *+connect.*') { throw 'Invalid Nimote Connect Host executable.' }
 
 if (-not $env:LOCALAPPDATA -or -not $env:APPDATA) { throw 'Run as the logged-in desktop user.' }
 $destination = Join-Path $env:LOCALAPPDATA 'NimoteConnect'

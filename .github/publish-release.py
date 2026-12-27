@@ -13,6 +13,39 @@ import tempfile
 PUBLIC_VERSION = re.compile(
     r"(?:0|[1-9][0-9]*)(?:\.(?:0|[1-9][0-9]*)){2}(?:-(beta|rc)\.[1-9][0-9]*)?"
 )
+SITE_REPOSITORY = "mobiledevloperlab/nimotecode"
+
+
+def verify_source_version(version, source_version):
+    source_version = source_version.strip()
+    if version.split("-", 1)[0] != source_version:
+        raise ValueError(
+            f"Release version {version} does not match internal/buildinfo/release-version.txt "
+            f"({source_version}) at the built commit."
+        )
+    return source_version
+
+
+def verify_release_notes(notes, version):
+    if not notes.strip():
+        raise ValueError(f"docs/releases/v{version}.md is missing or empty at the built commit.")
+    if f"Nimote Connect v{version}" not in notes:
+        raise ValueError(
+            f"docs/releases/v{version}.md must include the heading Nimote Connect v{version}."
+        )
+    return notes
+
+
+def notify_site(tag, token, run=subprocess.run):
+    if not token:
+        return False
+    env = {**os.environ, "GH_TOKEN": token}
+    run(
+        ["gh", "api", f"repos/{SITE_REPOSITORY}/dispatches", "--input", "-"],
+        input=json.dumps({"event_type": "nimote-connect-release", "client_payload": {"tag": tag}}),
+        text=True, env=env, check=True,
+    )
+    return True
 
 
 def expected_archives(version):
@@ -78,6 +111,13 @@ def main():
     run = json.loads(subprocess.check_output(["gh", "api", f"repos/{repo}/actions/runs/{run_id}"]))
     commit = verify_run(run, repo, os.environ["DEFAULT_BRANCH"])
     subprocess.run(["git", "merge-base", "--is-ancestor", commit, "HEAD"], check=True)
+    source_version = subprocess.run(
+        ["git", "show", f"{commit}:internal/buildinfo/release-version.txt"],
+        capture_output=True, text=True,
+    )
+    if source_version.returncode != 0:
+        raise ValueError("The selected build commit has no release-version.txt.")
+    verify_source_version(version, source_version.stdout)
     tag = f"v{version}"
     existing_tag = subprocess.run(
         ["git", "ls-remote", "--exit-code", "--refs", "origin", f"refs/tags/{tag}"],
@@ -99,12 +139,10 @@ def main():
         notes = subprocess.run(
             ["git", "show", f"{commit}:docs/releases/{tag}.md"], capture_output=True, text=True,
         )
+        if notes.returncode != 0:
+            raise ValueError(f"Add docs/releases/{tag}.md to the build commit before publishing {tag}.")
         notes_file = scratch / "notes.md"
-        notes_file.write_text(
-            notes.stdout if notes.returncode == 0
-            else f"Download the archive and matching SHA-256 file for your platform.\n\nBuild: {run['html_url']}\n",
-            encoding="utf-8",
-        )
+        notes_file.write_text(verify_release_notes(notes.stdout, version), encoding="utf-8")
         args = [
             "gh", "release", "create", tag, "--repo", repo, "--target", commit,
             "--title", f"Nimote Connect {version}", "--notes-file", str(notes_file),
@@ -113,6 +151,8 @@ def main():
         if match[1]:
             args.append("--prerelease")
         subprocess.run([*args, *map(str, assets)], check=True)
+    if not match[1] and not notify_site(tag, os.environ.get("NIMOTE_SITE_DISPATCH_TOKEN", "")):
+        print("Nimote Connect site refresh token is not configured; the scheduled site deploy will refresh the release manifest.")
 
 
 if __name__ == "__main__":

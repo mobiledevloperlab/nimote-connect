@@ -4,7 +4,7 @@
 
 **スマートフォンから開発用コンピューターに接続し、ターミナルや AI コーディングの作業を再開できます。**
 
-Nimote Connect は、NimoteCode と連携する商用サービスです。開発用コンピューターに Connect と Host をインストールすると、対応するクライアントからワークスペースを開き、変更の確認、操作の承認、作業の再開ができます。プロジェクトファイルと作業ツリーは開発用コンピューターに保存され、エージェントもそこで動作します。
+Nimote Connect は、NimoteCode と連携するオープンソースのサービスです。開発用コンピューターに Connect と Host をインストールすると、対応するクライアントからワークスペースを開き、変更の確認、操作の承認、作業の再開ができます。プロジェクトファイルと作業ツリーは開発用コンピューターに保存され、エージェントもそこで動作します。
 
 [ダウンロードとリリースノート](https://github.com/mobiledevloperlab/nimote-connect/releases) · [インストールと接続](install.md)
 
@@ -30,8 +30,8 @@ Nimote Connect は、NimoteCode と連携する商用サービスです。開発
 
 macOS ではインストール、更新、ロールバックをローカルで確認済みです。Intel 版は Rosetta で確認しました。Linux と Windows の CLI 版はクロスビルド済みです。各 OS のネイティブ環境での検証と、正式クライアントでの一連の接続検証は今後の予定です。
 
-## クローズドソースでの配布
+## ソースコード
 
-**Nimote Connect の独自実装はクローズドソースです。** このリポジトリでは公開ドキュメントを提供し、承認済みのインストーラーを GitHub Releases で配布します。GitHub が自動生成する `Source code (zip)` と `Source code (tar.gz)` は、このリポジトリのスナップショットです。インストーラーはリリースの添付ファイルから取得してください。
+Nimote Connect のソースコードは [Apache-2.0](../../LICENSE) で公開しています。サードパーティーのコンポーネントには各自のライセンスが適用されます。デバイスのペアリングとインターネット経由の接続には、対応するクライアントとコントロールプレーンが必要です。
 
-商用パッケージは NimoteHost Community の公開コアを使用し、該当コンポーネントの第三者ライセンス情報を同梱します。 [NimoteHost Community](https://github.com/mobiledevloperlab/nimotehost) · [リリース管理ガイド（簡体字中国語）](../release/README.md)
+[開発者向けドキュメント（英語）](../README.en.md) · [サードパーティーに関する通知](../../THIRD_PARTY_NOTICES.md) · [リリース管理ガイド（中国語簡体字）](../release/README.md)

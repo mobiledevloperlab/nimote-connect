@@ -1,0 +1,313 @@
+// SPDX-License-Identifier: Apache-2.0
+package main
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"net/url"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"runtime"
+	"strconv"
+	"sync"
+
+	"fyne.io/fyne/v2"
+	"fyne.io/fyne/v2/container"
+	"fyne.io/fyne/v2/dialog"
+	"fyne.io/fyne/v2/theme"
+	"fyne.io/fyne/v2/widget"
+)
+
+type tailnetConnection struct {
+	IP       string
+	MagicDNS string
+	Port     int
+}
+
+type tailnetBinding struct {
+	State     string
+	DeviceID  string
+	Tailscale *tailnetConnection
+}
+
+type tailnetDetection struct {
+	State, Listener string
+	IPs             []string
+	MagicDNS        string
+	Port            int
+}
+
+func connectExecutable() (string, error) {
+	if runtime.GOOS == "windows" {
+		root, err := os.UserCacheDir()
+		if err != nil {
+			return "", err
+		}
+		return filepath.Join(root, "NimoteConnect", "nimoteconn.exe"), nil
+	}
+	home, err := os.UserHomeDir()
+	if err != nil {
+		return "", err
+	}
+	return filepath.Join(home, ".local", "bin", "nimoteconn"), nil
+}
+
+func personalTailscaleCLI(ctx context.Context, result any, args ...string) error {
+	binary, err := connectExecutable()
+	if err != nil {
+		return err
+	}
+	output, err := exec.CommandContext(ctx, binary, append([]string{"personal-tailscale"}, args...)...).Output()
+	if err != nil {
+		return err
+	}
+	return json.Unmarshal(output, result)
+}
+
+func showPersonalTailscale(u *managerWindow, canBind bool, bindDevice func()) {
+	ctx, cancel := context.WithCancel(u.ctx)
+	var binding tailnetBinding
+	var detected tailnetDetection
+	var busy, bindingKnown bool
+	var portEdited, applyingFields bool
+	var chosenIP string
+
+	status := wrappedLabel("")
+	detection := wrappedLabel("")
+	endpoint := widget.NewSelect(nil, nil)
+	dns := readOnlyText("")
+	port := widget.NewEntry()
+	port.Validator = func(value string) error {
+		number, err := strconv.Atoi(value)
+		if err != nil || number < 1 || number > 65535 {
+			return errors.New(u.t("tailscale.portInvalid"))
+		}
+		return nil
+	}
+	dnsDetail := settingField("MagicDNS", "", dns)
+	form := surface(column(theme.Padding(),
+		sectionTitle(u.t("tailscale.endpoint")),
+		settingField(u.t("tailscale.ip"), "", endpoint),
+		dnsDetail,
+		settingField(u.t("tailscale.port"), u.t("tailscale.portHint"), port),
+	))
+	bind := widget.NewButton(u.t("connect.login"), nil)
+	save := widget.NewButton(u.t("tailscale.enable"), nil)
+	save.Importance = widget.HighImportance
+	disable := widget.NewButton(u.t("tailscale.disable"), nil)
+	refresh := widget.NewButtonWithIcon(u.t("tailscale.detect"), theme.ViewRefreshIcon(), nil)
+	guideURL := "https://tailscale.com/docs/install"
+	switch runtime.GOOS {
+	case "darwin":
+		guideURL += "/mac"
+	case "linux", "windows":
+		guideURL += "/" + runtime.GOOS
+	}
+	guide, _ := url.Parse(guideURL)
+	help := widget.NewHyperlink(u.t("tailscale.guide"), guide)
+	phoneCheck := mutedLabel(u.t("tailscale.verifyPhone"))
+	update := func() {
+		setVisible(bind, canBind && bindingKnown && binding.State == "unbound")
+		setEnabled(bind, !busy)
+		setEnabled(refresh, !busy)
+		ready := detected.State == "ready"
+		setVisible(form, ready)
+		setVisible(help, !busy && !ready)
+		setVisible(dnsDetail, detected.MagicDNS != "")
+		enabled := binding.Tailscale != nil
+		setVisible(phoneCheck, enabled)
+		if enabled {
+			save.SetText(u.t("tailscale.update"))
+		} else {
+			save.SetText(u.t("tailscale.enable"))
+		}
+		setEnabled(endpoint, !busy)
+		setEnabled(port, !busy)
+		setVisible(disable, enabled)
+		setVisible(save, ready && binding.State == "bound")
+		setEnabled(disable, !busy && bindingKnown && enabled)
+		knownLoopback := detected.Listener == "loopback" && port.Text == strconv.Itoa(detected.Port)
+		setEnabled(save, !busy && ready && bindingKnown && binding.State == "bound" && !knownLoopback && endpoint.Selected != "" && port.Validator(port.Text) == nil)
+	}
+	port.OnChanged = func(string) {
+		if !applyingFields {
+			portEdited = true
+		}
+		update()
+	}
+	endpoint.OnChanged = func(value string) {
+		if !applyingFields {
+			chosenIP = value
+		}
+		update()
+	}
+
+	run := func(work func() func()) {
+		if busy {
+			return
+		}
+		busy = true
+		status.SetText(u.t("action.loading"))
+		update()
+		go func() {
+			apply := work()
+			fyne.Do(func() {
+				if ctx.Err() == nil {
+					busy = false
+					apply()
+					update()
+				}
+			})
+		}()
+	}
+	showBinding := func() {
+		switch {
+		case binding.State == "unavailable":
+			status.SetText(u.t("tailscale.serviceUnavailable"))
+		case binding.State == "unbound" && !canBind:
+			status.SetText(u.t("connect.statusHint"))
+		case binding.State != "bound":
+			status.SetText(u.t("tailscale.unbound"))
+		case binding.Tailscale != nil:
+			config := binding.Tailscale
+			status.SetText(u.t("tailscale.saved", map[string]any{"IP": config.IP, "Port": config.Port}))
+		default:
+			status.SetText(u.t("tailscale.off"))
+		}
+	}
+	showDetection := func() {
+		switch detected.State {
+		case "missing":
+			detection.SetText(u.t("tailscale.missing"))
+		case "login":
+			detection.SetText(u.t("tailscale.login"))
+		case "stopped":
+			detection.SetText(u.t("tailscale.stopped"))
+		case "ready":
+			if detected.Listener == "loopback" {
+				detection.SetText(u.t("tailscale.loopback"))
+			} else {
+				detection.SetText(u.t("tailscale.ready"))
+			}
+		default:
+			detection.SetText(u.t("tailscale.unavailable"))
+		}
+	}
+	refresh.OnTapped = func() {
+		run(func() func() {
+			var result tailnetDetection
+			var state tailnetBinding
+			var detectErr, syncErr error
+			var checks sync.WaitGroup
+			checks.Go(func() { detectErr = personalTailscaleCLI(ctx, &result, "detect") })
+			checks.Go(func() { syncErr = personalTailscaleCLI(ctx, &state, "status") })
+			checks.Wait()
+			return func() {
+				detected = result
+				bindingKnown = syncErr == nil
+				if bindingKnown {
+					binding = state
+					showBinding()
+				} else {
+					status.SetText(u.t("tailscale.syncError"))
+				}
+				showDetection()
+				if detectErr != nil {
+					detection.SetText(u.t("tailscale.unavailable"))
+				}
+				if detectErr != nil || result.State != "ready" {
+					return
+				}
+				selectedIP := chosenIP
+				suggestedPort := result.Port
+				if binding.Tailscale != nil {
+					if selectedIP == "" {
+						selectedIP = binding.Tailscale.IP
+					}
+					suggestedPort = binding.Tailscale.Port
+				}
+				applyingFields = true
+				endpoint.SetOptions(result.IPs)
+				endpoint.ClearSelected()
+				if selectedIP == "" && len(result.IPs) > 0 {
+					endpoint.SetSelectedIndex(0)
+				} else {
+					endpoint.SetSelected(selectedIP)
+				}
+				if !portEdited {
+					value := ""
+					if suggestedPort > 0 {
+						value = strconv.Itoa(suggestedPort)
+					}
+					port.SetText(value)
+				}
+				applyingFields = false
+				dns.SetText(result.MagicDNS)
+			}
+		})
+	}
+	publish := func(args ...string) func() {
+		var state tailnetBinding
+		err := personalTailscaleCLI(ctx, &state, args...)
+		return func() {
+			if err != nil {
+				status.SetText(u.t("tailscale.syncError"))
+				return
+			}
+			binding = state
+			portEdited = false
+			chosenIP = ""
+			showBinding()
+		}
+	}
+	save.OnTapped = func() {
+		if busy || !bindingKnown || binding.State != "bound" || endpoint.Selected == "" || port.Validator(port.Text) != nil {
+			return
+		}
+		ip, sshPort, dnsName, deviceID := endpoint.Selected, port.Text, detected.MagicDNS, binding.DeviceID
+		run(func() func() {
+			var result tailnetDetection
+			err := personalTailscaleCLI(ctx, &result, "detect", sshPort, ip)
+			return func() {
+				if err != nil || result.State != "ready" {
+					showDetection()
+					showBinding()
+					status.SetText(u.t("tailscale.unavailable"))
+					return
+				}
+				showBinding()
+				if result.Listener == "loopback" {
+					detection.SetText(u.t("tailscale.loopback"))
+					return
+				}
+				apply := func() { run(func() func() { return publish("enable", deviceID, ip, sshPort, dnsName) }) }
+				if result.Listener == "unverified" {
+					detection.SetText(u.t("tailscale.sshUnverified"))
+					confirmDialog(u.window, u.t("tailscale.title"), u.t("tailscale.sshUnverified"), save.Text, u.t("action.cancel"), apply)
+				} else {
+					detection.SetText(u.t("tailscale.ready"))
+					apply()
+				}
+			}
+		})
+	}
+	disable.OnTapped = func() {
+		deviceID := binding.DeviceID
+		confirmDialog(u.window, u.t("tailscale.disable"), u.t("tailscale.disableConfirm"), u.t("tailscale.disable"), u.t("action.cancel"), func() {
+			run(func() func() { return publish("disable", deviceID) })
+		})
+	}
+
+	gap := theme.Padding()
+	body := column(gap*2, surface(column(gap, detection, status, help)), form, phoneCheck)
+	actions := container.NewHBox(refresh, bind, disable, save)
+	content := container.NewBorder(nil, actions, nil, nil, container.NewVScroll(body))
+	popup := dialog.NewCustom(u.t("tailscale.title"), u.t("action.close"), content, u.window)
+	popup.Resize(u.readerSize())
+	bind.OnTapped = func() { popup.Hide(); bindDevice() }
+	popup.SetOnClosed(cancel)
+	popup.Show()
+	refresh.OnTapped()
+}

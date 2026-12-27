@@ -1,0 +1,625 @@
+// SPDX-License-Identifier: Apache-2.0
+package main
+
+import (
+	"bufio"
+	"bytes"
+	"context"
+	"encoding/json"
+	"fmt"
+	"os"
+	"os/exec"
+	"runtime"
+	"slices"
+	"strings"
+	"time"
+
+	"fyne.io/fyne/v2"
+	"fyne.io/fyne/v2/container"
+	"fyne.io/fyne/v2/dialog"
+	"fyne.io/fyne/v2/theme"
+	"fyne.io/fyne/v2/widget"
+)
+
+const (
+	connectProductName = "NimoteConn"
+	connectPage        = 5
+)
+
+// Keep page IDs stable for deep links within Host and order the visible
+// destinations around the first-run path.
+var desktopPageOrder = [...]int{0, connectPage, 1, 2, 4, 3}
+
+func connectInitialPage() int {
+	if slices.Contains(os.Args[1:], "--connect") {
+		return connectPage
+	}
+	return 0
+}
+
+type connectDesktopState struct {
+	Bound, Running, ApprovalDetails      bool
+	Binding, Version, Daemon, DeviceName string
+	RemoteAccess                         *struct {
+		Enabled, Online  bool
+		Phase            string
+		LastCloudContact *time.Time
+	}
+}
+
+type desktopApproval struct {
+	Code      string
+	ExpiresAt time.Time
+}
+
+func readConnectDesktopState(ctx context.Context) (connectDesktopState, error) {
+	var state connectDesktopState
+	executable, err := connectExecutable()
+	if err != nil {
+		return state, err
+	}
+	ctx, cancel := context.WithTimeout(ctx, 4*time.Second)
+	defer cancel()
+	output, err := exec.CommandContext(ctx, executable, "desktop-info").Output()
+	if err != nil {
+		return state, err
+	}
+	err = json.Unmarshal(output, &state)
+	return state, err
+}
+
+// A desktop command emits one allowlisted code on stderr. Older companions
+// may emit human-readable diagnostics; never put that text into the UI.
+type connectFailure string
+
+func (f connectFailure) Error() string { return string(f) }
+
+func connectFailureFor(code string) connectFailure {
+	switch strings.TrimSpace(code) {
+	case "ssh_unreachable":
+		if runtime.GOOS == "darwin" {
+			return "connect.sshMac"
+		}
+		return "connect.sshUnavailable"
+	case "code_expired":
+		return "connect.expired"
+	case "revoke_unconfirmed":
+		return "connect.revokeUnconfirmed"
+	case "cloud_unavailable":
+		return "connect.cloudUnavailable"
+	case "cloud_incompatible":
+		return "connect.cloudIncompatible"
+	default:
+		return "connect.error"
+	}
+}
+
+func desktopCommand(ctx context.Context, executable string, args ...string) *exec.Cmd {
+	cmd := exec.CommandContext(ctx, executable, args...)
+	cmd.Env = append(cmd.Environ(), "NIMOTE_CONNECT_DESKTOP_ERRORS=1")
+	return cmd
+}
+
+func connectPanel(u *managerWindow) fyne.CanvasObject {
+	ctx := u.ctx
+	binding := widget.NewLabelWithStyle(u.t("action.loading"), fyne.TextAlignLeading, fyne.TextStyle{Bold: true})
+	binding.Wrapping = fyne.TextWrapWord
+	service, feedback := wrappedLabel(u.t("state.unknown")), wrappedLabel("")
+	version := mutedLabel("")
+	feedback.Importance = widget.DangerImportance
+	statusWarning := wrappedLabel("")
+	statusWarning.Importance = widget.WarningImportance
+	statusWarning.Hide()
+	deviceName := mutedLabel("")
+	code := readOnlyText("")
+	codeGuide := wrappedLabel(u.t("connect.codeGuide"))
+	copyCode := widget.NewButtonWithIcon(u.t("action.copy"), theme.ContentCopyIcon(), func() {
+		u.window.Clipboard().SetContent(code.Text)
+		u.notice(u.t("connect.codeCopied"))
+	})
+	codeExpiry := mutedLabel("")
+	codeActions := column(theme.Padding(), codeGuide, code, codeExpiry, copyCode)
+	codeActions.Hide()
+	nextStep := mutedLabel("")
+	var state connectDesktopState
+	var haveState, checkedState, stale, busy bool
+	var lastChecked time.Time
+	var polling bool
+	var actionNumber uint64
+	var cancelLogin context.CancelFunc
+	var approvalExpiry time.Time
+	updateCountdown := func() {
+		if approvalExpiry.IsZero() {
+			codeExpiry.SetText("")
+			return
+		}
+		remaining := max(0, time.Until(approvalExpiry))
+		seconds := int((remaining + time.Second - 1) / time.Second)
+		codeExpiry.SetText(u.t("connect.codeExpiry", map[string]any{"Remaining": fmt.Sprintf("%d:%02d", seconds/60, seconds%60)}))
+	}
+
+	login := widget.NewButtonWithIcon(u.t("connect.login"), theme.ContentAddIcon(), nil)
+	login.Importance = widget.HighImportance
+	logout := widget.NewButton(u.t("connect.logout"), nil)
+	logout.Importance = widget.LowImportance
+	restart := widget.NewButton(u.t("action.restart"), nil)
+	copyDiagnostics := widget.NewButtonWithIcon(u.t("help.copy"), theme.ContentCopyIcon(), nil)
+	viewDiagnostics := widget.NewButton(u.t("connect.diagnostics"), nil)
+	refresh := widget.NewButtonWithIcon(u.t("action.refresh"), theme.ViewRefreshIcon(), nil)
+	cancel := widget.NewButton(u.t("action.cancel"), nil)
+	cancel.Hide()
+	var resumeTailscale bool
+	openTailscale := func() {
+		showPersonalTailscale(u, !login.Disabled() && login.Visible(), func() {
+			if !login.Disabled() && login.Visible() {
+				resumeTailscale = true
+				login.OnTapped()
+			} else if u.refreshConnect != nil {
+				u.refreshConnect()
+			}
+		})
+	}
+	tailscale := widget.NewButtonWithIcon(u.t("tailscale.title"), theme.ComputerIcon(), openTailscale)
+	ssh := widget.NewButtonWithIcon(u.t("connect.sshGuide"), theme.ComputerIcon(), u.showConnection)
+	remoteStatus := wrappedLabel(u.t("state.unknown"))
+	remoteImpact := mutedLabel(u.t("connect.remoteDisableHint"))
+	cloudContact := mutedLabel("")
+	remoteToggle := widget.NewButton(u.t("connect.remoteEnable"), nil)
+	remoteFeedback := wrappedLabel("")
+	remoteFeedback.Importance = widget.DangerImportance
+	remoteOption := column(theme.Padding(), widget.NewSeparator(), sectionTitle(u.t("connect.remoteTitle")),
+		mutedLabel(u.t("connect.remoteHint")), remoteStatus, cloudContact, remoteFeedback, remoteImpact, container.NewHBox(remoteToggle))
+	var failure connectFailure
+	var lastVersion string
+	update := func() {
+		setVisible(statusWarning, stale)
+		if stale {
+			statusWarning.SetText(u.t("connect.staleStatus", map[string]any{"Time": lastChecked.Local().Format("15:04:05")}))
+		}
+		setVisible(deviceName, haveState && state.DeviceName != "")
+		if haveState && state.DeviceName != "" {
+			deviceName.SetText(u.t("connect.deviceName", map[string]any{"Name": state.DeviceName}))
+		}
+		sshFailure := failure == "connect.sshMac" || failure == "connect.sshUnavailable"
+		inlineSSH := sshFailure && haveState && state.Bound && state.RemoteAccess != nil && !state.RemoteAccess.Enabled
+		setVisible(remoteFeedback, inlineSSH)
+		if failure != "" {
+			key := string(failure)
+			if failure == "connect.revokeUnconfirmed" && haveState && state.Bound && !state.Running {
+				key = "connect.revokeStopped"
+			}
+			if inlineSSH {
+				remoteFeedback.SetText(u.t(key))
+			} else {
+				feedback.SetText(u.t(key))
+			}
+			setVisible(feedback, !inlineSSH)
+		}
+		logout.SetText(u.t("connect.logout"))
+		if failure == "connect.revokeUnconfirmed" {
+			logout.SetText(u.t("connect.retryUnbind"))
+		}
+		login.SetText(u.t("connect.login"))
+		rebind := state.RemoteAccess != nil && state.RemoteAccess.Phase == "authorization_required"
+		if rebind {
+			login.SetText(u.t("connect.rebind"))
+		}
+		if failure == "connect.expired" {
+			login.SetText(u.t("connect.newCode"))
+		}
+		setVisible(login, (!haveState || !state.Bound || rebind) && cancelLogin == nil)
+		setVisible(logout, haveState && state.Bound && cancelLogin == nil)
+		setVisible(restart, haveState && (state.Bound || state.Binding == "missing"))
+		setEnabled(login, haveState && !stale && !busy && (!state.Bound || rebind) && state.Binding != "unreadable")
+		setEnabled(logout, haveState && !stale && !busy && state.Bound)
+		setEnabled(restart, haveState && !stale && !busy && !rebind)
+		setEnabled(refresh, !busy)
+		setEnabled(copyDiagnostics, !busy)
+		setEnabled(viewDiagnostics, !busy)
+		setVisible(version, haveState && state.Version != "")
+		if haveState && state.Version != "" {
+			lastVersion = state.Version
+			version.SetText(u.t("connect.clientVersion", map[string]any{"Version": state.Version}))
+		}
+		setEnabled(tailscale, !busy)
+		setVisible(nextStep, checkedState && cancelLogin == nil)
+		setVisible(remoteOption, haveState && state.Bound && state.RemoteAccess != nil)
+		setEnabled(remoteToggle, !busy && !stale)
+		if !haveState {
+			nextStep.SetText(u.t("connect.statusHint"))
+			binding.Importance = widget.MediumImportance
+			if checkedState {
+				binding.SetText(u.t("state.unknown"))
+			} else {
+				binding.SetText(u.t("action.loading"))
+			}
+			service.Importance = widget.LowImportance
+			service.SetText(u.t("state.unknown"))
+			return
+		}
+		binding.Importance = widget.MediumImportance
+		binding.SetText(u.t("connect.unbound"))
+		nextStep.SetText(u.t("connect.bindHint"))
+		if state.Binding == "unreadable" {
+			binding.Importance = widget.DangerImportance
+			binding.SetText(u.t("connect.bindingUnreadable"))
+			nextStep.SetText(u.t("connect.bindingUnreadableHint"))
+		}
+		if state.Bound {
+			binding.Importance = widget.SuccessImportance
+			binding.SetText(u.t("connect.bound"))
+			nextStep.SetText(u.t("connect.boundHint"))
+			if remote := state.RemoteAccess; remote != nil {
+				setVisible(remoteImpact, remote.Enabled)
+				setVisible(cloudContact, remote.LastCloudContact != nil)
+				if remote.LastCloudContact != nil {
+					cloudContact.SetText(u.t("connect.cloudContact", map[string]any{"Time": remote.LastCloudContact.Local().Format("2006-01-02 15:04:05")}))
+				}
+				statusKey, buttonKey := "connect.remoteOff", "connect.remoteEnable"
+				if inlineSSH {
+					buttonKey = "connect.retryEnable"
+				}
+				remoteToggle.Importance = widget.HighImportance
+				remoteStatus.Importance = widget.LowImportance
+				if remote.Enabled {
+					buttonKey = "connect.remoteDisable"
+					remoteToggle.Importance = widget.MediumImportance
+					switch {
+					case remote.Online:
+						statusKey = "connect.remoteOnline"
+						remoteStatus.Importance = widget.SuccessImportance
+						nextStep.SetText(u.t("connect.phoneHint"))
+					case rebind:
+						statusKey = "connect.authorizationRequired"
+						nextStep.SetText(u.t("connect.rebindHint"))
+					case remote.Phase == "ssh_unreachable":
+						statusKey = "connect.remoteSSHBlocked"
+						nextStep.SetText(u.t(string(connectFailureFor("ssh_unreachable"))))
+					case remote.Phase == "retrying":
+						statusKey = "connect.remoteRetrying"
+						nextStep.SetText(u.t("connect.retryingHint"))
+					case remote.Phase == "service_error":
+						statusKey = "connect.remoteFailed"
+						nextStep.SetText(u.t("connect.failedHint"))
+					case state.Running:
+						statusKey = "connect.remoteStarting"
+						nextStep.SetText(u.t("connect.pendingHint"))
+					default:
+						statusKey = "connect.remoteStopped"
+						nextStep.SetText(u.t("connect.stoppedHint"))
+					}
+				}
+				remoteStatus.SetText(u.t(statusKey))
+				remoteStatus.Refresh()
+				remoteToggle.SetText(u.t(buttonKey))
+			}
+		}
+		service.SetText(u.t("state.stopped"))
+		service.Importance = widget.LowImportance
+		restart.SetText(u.t("connect.start"))
+		if state.Daemon == "starting" {
+			service.SetText(u.t("connect.serviceStarting"))
+		} else if state.Running {
+			service.SetText(u.t("state.running"))
+			service.Importance = widget.SuccessImportance
+			restart.SetText(u.t("action.restart"))
+		}
+		service.Refresh()
+	}
+
+	applyStatus := func(current connectDesktopState, err error) {
+		checkedState = true
+		stale = err != nil && haveState
+		if err == nil {
+			state, haveState, lastChecked = current, true, time.Now()
+		}
+	}
+
+	run := func(work func() error) {
+		if busy {
+			return
+		}
+		busy = true
+		failure = ""
+		actionNumber++
+		feedback.Importance = widget.LowImportance
+		feedback.SetText(u.t("action.loading"))
+		if haveState {
+			feedback.Show()
+		}
+		update()
+		go func() {
+			workErr := work()
+			current, statusErr := readConnectDesktopState(ctx)
+			fyne.Do(func() {
+				if ctx.Err() != nil {
+					return
+				}
+				busy = false
+				cancelLogin = nil
+				approvalExpiry = time.Time{}
+				codeActions.Hide()
+				code.SetText("")
+				cancel.Hide()
+				feedback.Hide()
+				applyStatus(current, statusErr)
+				if workErr != nil {
+					var known bool
+					failure, known = workErr.(connectFailure)
+					if !known {
+						failure = "connect.error"
+					}
+					feedback.Importance = widget.DangerImportance
+				}
+				update()
+				if resumeTailscale {
+					resumeTailscale = false
+					if statusErr == nil && current.Bound && workErr == nil {
+						openTailscale()
+					}
+				}
+			})
+		}()
+	}
+	refreshStatus := func(manual bool) {
+		if busy || polling {
+			return
+		}
+		polling = true
+		startedAt := actionNumber
+		go func() {
+			current, err := readConnectDesktopState(ctx)
+			fyne.Do(func() {
+				polling = false
+				if ctx.Err() != nil || actionNumber != startedAt {
+					return
+				}
+				applyStatus(current, err)
+				if manual && err == nil {
+					failure = ""
+					feedback.Hide()
+				}
+				update()
+			})
+		}()
+	}
+	u.refreshConnect = func() { refreshStatus(false) }
+
+	command := func(commandCtx context.Context, args ...string) error {
+		commandCtx, cancel := context.WithTimeout(commandCtx, 45*time.Second)
+		defer cancel()
+		executable, err := connectExecutable()
+		if err != nil {
+			return err
+		}
+		cmd := desktopCommand(commandCtx, executable, args...)
+		var diagnostic bytes.Buffer
+		cmd.Stderr = &diagnostic
+		if err := cmd.Run(); err != nil {
+			return connectFailureFor(diagnostic.String())
+		}
+		return nil
+	}
+	refresh.OnTapped = func() { refreshStatus(true) }
+	diagnostics := func(preview bool) {
+		version := lastVersion
+		run(func() error {
+			executable, err := connectExecutable()
+			var report []byte
+			if err == nil {
+				probeCtx, cancel := context.WithTimeout(ctx, 10*time.Second)
+				defer cancel()
+				report, err = exec.CommandContext(probeCtx, executable, "doctor").Output()
+			}
+			notice := "help.copied"
+			if err != nil {
+				report, _ = json.Marshal(map[string]string{
+					"failedStep": "doctor", "time": time.Now().UTC().Format(time.RFC3339), "lastKnownVersion": version,
+				})
+				notice = "connect.partialCopied"
+			}
+			fyne.Do(func() {
+				if ctx.Err() == nil {
+					if preview {
+						showConnectDiagnostics(u, report)
+						return
+					}
+					u.window.Clipboard().SetContent(string(report))
+					u.notice(u.t(notice))
+				}
+			})
+			return nil
+		})
+	}
+	copyDiagnostics.OnTapped = func() { diagnostics(false) }
+	viewDiagnostics.OnTapped = func() { diagnostics(true) }
+	restart.OnTapped = func() { run(func() error { return command(context.WithoutCancel(ctx), "restart") }) }
+	remoteToggle.OnTapped = func() {
+		if !haveState || !state.Bound || state.RemoteAccess == nil {
+			return
+		}
+		action := "enable"
+		if state.RemoteAccess.Enabled {
+			action = "disable"
+		}
+		run(func() error { return command(context.WithoutCancel(ctx), "remote-access", action) })
+	}
+	logout.OnTapped = func() {
+		confirmDialog(u.window, u.t("connect.logout"), u.t("connect.logoutConfirm"), u.t("connect.logout"), u.t("action.cancel"), func() {
+			run(func() error { return command(ctx, "logout") })
+		})
+	}
+	cancel.OnTapped = func() {
+		if cancelLogin != nil {
+			cancelLogin()
+			cancel.Disable()
+			codeActions.Hide()
+			feedback.SetText(u.t("connect.cancelling"))
+			feedback.Show()
+		}
+	}
+	login.OnTapped = func() {
+		if busy {
+			return
+		}
+		loginCtx, stop := context.WithCancel(ctx)
+		cancelLogin = stop
+		cancel.Enable()
+		cancel.Show()
+		structured := state.ApprovalDetails
+		run(func() error {
+			defer stop()
+			executable, err := connectExecutable()
+			if err != nil {
+				return err
+			}
+			action := "login-code"
+			if structured {
+				action = "desktop-login"
+			}
+			cmd := desktopCommand(loginCtx, executable, action)
+			var diagnostic bytes.Buffer
+			cmd.Stderr = &diagnostic
+			stdout, err := cmd.StdoutPipe()
+			if err != nil {
+				return err
+			}
+			if err := cmd.Start(); err != nil {
+				return err
+			}
+			lines := bufio.NewScanner(stdout)
+			if lines.Scan() {
+				approval := desktopApproval{Code: lines.Text()}
+				if structured {
+					if err := json.Unmarshal(lines.Bytes(), &approval); err != nil || approval.Code == "" || approval.ExpiresAt.IsZero() {
+						stop()
+						_ = cmd.Wait()
+						return connectFailure("connect.cloudIncompatible")
+					}
+				}
+				fyne.Do(func() {
+					if loginCtx.Err() == nil {
+						code.SetText(approval.Code)
+						approvalExpiry = approval.ExpiresAt
+						updateCountdown()
+						codeActions.Show()
+						feedback.Hide()
+					}
+				})
+				if structured {
+					go func() {
+						ticker := time.NewTicker(time.Second)
+						defer ticker.Stop()
+						for {
+							select {
+							case <-loginCtx.Done():
+								return
+							case <-ticker.C:
+								fyne.Do(func() {
+									if loginCtx.Err() == nil {
+										updateCountdown()
+									}
+								})
+							}
+						}
+					}()
+				}
+				for lines.Scan() {
+				}
+			}
+			if err := lines.Err(); err != nil {
+				stop()
+				_ = cmd.Wait()
+				return err
+			}
+			if err := cmd.Wait(); err != nil {
+				if loginCtx.Err() != nil {
+					return nil
+				}
+				return connectFailureFor(diagnostic.String())
+			}
+			if err := command(context.WithoutCancel(ctx), "restart"); err != nil {
+				return connectFailure("connect.boundRestartFailed")
+			}
+			return nil
+		})
+	}
+	update()
+	feedback.Hide()
+	gap := theme.Padding()
+	bindingHeading := container.NewBorder(nil, nil, widget.NewIcon(theme.AccountIcon()), nil,
+		sectionTitle(u.t("connect.binding")))
+	bindingCard := tintedSurface(column(gap, bindingHeading, deviceName, binding, nextStep,
+		container.NewHBox(login, logout, cancel), codeActions), accentSurfaceColor, gap*2)
+	methods := surface(column(gap, sectionTitle(u.t("connect.methods")),
+		mutedLabel(u.t("connect.methodsHint")), remoteOption,
+		container.NewGridWithColumns(2, tailscale, ssh)))
+	services := surface(column(gap,
+		container.NewBorder(nil, nil, nil, container.NewVBox(restart),
+			column(gap, sectionTitle(u.t("connect.service")), service, version)),
+		container.NewHBox(viewDiagnostics, copyDiagnostics)))
+	body := column(gap*2, statusWarning, feedback, bindingCard, methods, services)
+	header := container.NewBorder(nil, nil, nil, container.NewVBox(refresh), pageHeading(u.t("connect.navigation"), u.t("connect.pageHint")))
+	root := inset(container.NewBorder(header, nil, nil, nil, container.NewVScroll(body)), pagePadding)
+	if u.poll {
+		refresh.OnTapped()
+	}
+	return root
+}
+
+func showConnectDiagnostics(u *managerWindow, report []byte) {
+	var result struct{ Daemon, Host, SSHTCP string }
+	_ = json.Unmarshal(report, &result)
+	serviceStatus := func(state string) string {
+		switch state {
+		case "running":
+			return u.t("state.running")
+		case "stopped":
+			return u.t("state.stopped")
+		case "starting":
+			return u.t("connect.serviceStarting")
+		case "missing":
+			return u.t("connect.serviceMissing")
+		default:
+			return u.t("state.unknown")
+		}
+	}
+	ssh := u.t("state.unknown")
+	switch result.SSHTCP {
+	case "reachable":
+		ssh = u.t("connect.sshReachable")
+	case "unreachable":
+		ssh = u.t("connect.remoteSSHBlocked")
+	}
+	summary := wrappedLabel(u.t("connect.diagnosticsSummary", map[string]any{
+		"Connect": serviceStatus(result.Daemon), "Host": serviceStatus(result.Host), "SSH": ssh,
+	}))
+	copyButton := widget.NewButtonWithIcon(u.t("action.copy"), theme.ContentCopyIcon(), func() {
+		u.window.Clipboard().SetContent(string(report))
+		u.notice(u.t("help.copied"))
+	})
+	var formatted bytes.Buffer
+	if json.Indent(&formatted, report, "", "  ") != nil {
+		formatted.Write(report)
+	}
+	body := container.NewBorder(summary, container.NewHBox(copyButton), nil, nil, container.NewVScroll(readOnlyText(formatted.String())))
+	popup := dialog.NewCustom(u.t("connect.diagnostics"), u.t("action.close"), body, u.window)
+	popup.Resize(u.readerSize())
+	popup.Show()
+}
+
+func setVisible(object fyne.CanvasObject, visible bool) {
+	if visible {
+		object.Show()
+	} else {
+		object.Hide()
+	}
+}
+
+func headingItems(title, subtitle string) *fyne.Container {
+	heading := widget.NewRichText(&widget.TextSegment{Text: title, Style: widget.RichTextStyleHeading})
+	if subtitle == "" {
+		return column(theme.Padding(), heading)
+	}
+	return column(theme.Padding(), heading, mutedLabel(subtitle))
+}

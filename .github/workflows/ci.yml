@@ -1,0 +1,248 @@
+name: Build and test
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+    inputs:
+      release_version:
+        description: 'Override the commercial package version recorded in the source'
+        required: false
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+      - name: Check documentation and packaging
+        run: python3 -m unittest discover -s test -p 'test_*.py'
+      - name: Test
+        run: go test ./... tailscale.com/net/portmapper
+      - name: Race test daemon and Tailcat lifecycle
+        run: go test -race ./internal/... ./tools/nimote-connect-poc/...
+      - name: Verify an active peer relay stream can recover direct UDP
+        run: |
+          fixture_dir="$(mktemp -d /tmp/nimote-relay.XXXXXX)"
+          chmod 755 "$fixture_dir"
+          go test -race -c -o "$fixture_dir/peer-relay.test" ./internal/tailcattransport
+          sudo env NIMOTE_TEST_ISOLATED_RELAY=1 "$fixture_dir/peer-relay.test" -test.run '^TestAuthorizedPeerRelayRecoversDirectUDP$' -test.v
+      - name: Vet
+        run: go vet ./...
+      - name: Build
+        run: go build ./...
+
+  test-macos:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+      - name: Test on native macOS
+        run: go test ./... tailscale.com/net/portmapper
+      - name: Build with macOS system TLS support
+        run: CGO_ENABLED=1 go build ./...
+
+  commercial-bundle:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {runner: ubuntu-24.04, os: linux, arch: amd64}
+          - {runner: ubuntu-24.04-arm, os: linux, arch: arm64}
+          - {runner: macos-15-intel, os: darwin, arch: amd64}
+          - {runner: macos-15, os: darwin, arch: arm64}
+          - {runner: windows-2025, os: windows, arch: amd64}
+          - {runner: windows-11-arm, os: windows, arch: arm64}
+    runs-on: ${{ matrix.runner }}
+    env:
+      GOWORK: 'off'
+      GOFLAGS: '-mod=readonly'
+      PLATFORM: ${{ matrix.os }}-${{ matrix.arch }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Select package version
+        shell: bash
+        env:
+          COMMERCIAL_VERSION: ${{ inputs.release_version }}
+          DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
+        run: |
+          release_version="$(tr -d '\r\n' < internal/buildinfo/release-version.txt)"
+          number='(0|[1-9][0-9]*)'
+          if [[ ! "$release_version" =~ ^$number\.$number\.$number$ ]]; then
+            echo "The source release version must use MAJOR.MINOR.PATCH." >&2
+            exit 1
+          fi
+          version="$release_version-ci.$GITHUB_RUN_NUMBER"
+          if [[ "$GITHUB_EVENT_NAME" == push && "$GITHUB_REF_NAME" == "$DEFAULT_BRANCH" ]]; then
+            version="$release_version"
+          elif [[ "$GITHUB_EVENT_NAME" == workflow_dispatch ]]; then
+            version="${COMMERCIAL_VERSION:-$release_version}"
+            if [[ ! "$version" =~ ^$number\.$number\.$number(-(beta|rc)\.[1-9][0-9]*)?$ ]]; then
+              echo "Use a commercial version such as $release_version-beta.1, $release_version-rc.1, or $release_version." >&2
+              exit 1
+            fi
+          fi
+          printf 'RELEASE_VERSION=%s\n' "$version" >> "$GITHUB_ENV"
+      - uses: actions/setup-go@v5
+        with:
+          go-version: '1.27.4'
+      - name: Verify and fetch the public Host pin
+        shell: bash
+        run: ./scripts/check-host-pin.sh .host-source
+      - name: Install pinned Garble for commercial macOS builds
+        if: runner.os == 'macOS'
+        run: go install mvdan.cc/garble@v0.18.0
+      - name: Select Windows Python executable
+        if: runner.os == 'Windows'
+        shell: bash
+        run: echo 'PYTHON=python' >> "$GITHUB_ENV"
+      - name: Install Linux desktop build prerequisites
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y gcc libgl1-mesa-dev xorg-dev
+      - name: Check compatibility with the latest upstream Host
+        shell: bash
+        run: |
+          if [[ "$RUNNER_OS" == Windows ]]; then
+            bash scripts/check-host-compatibility.sh --cli-only
+          else
+            bash scripts/check-host-compatibility.sh
+          fi
+      - name: Test the commercial desktop overlay
+        if: runner.os != 'Windows'
+        shell: bash
+        run: |
+          set -euo pipefail
+          desktop_source="$RUNNER_TEMP/nimote-desktop-source"
+          git -C .host-source worktree add --detach "$desktop_source" HEAD
+          "${PYTHON:-python3}" scripts/apply-desktop-overlay.py "$desktop_source"
+          go -C "$desktop_source/cmd/nimotehost-gui" test -count=1 -tags ci ./...
+      - name: Build fixed-module bundle
+        shell: bash
+        env:
+          NIMOTE_DERP_CONFIG: ${{ github.workspace }}/config/derp-release.json
+        run: |
+          go mod verify
+          ./scripts/build.sh --production-derp --version "$RELEASE_VERSION"
+          suffix=""
+          edition=()
+          desktop_archive="dist/nimote-connect-commercial-$RELEASE_VERSION-$PLATFORM.tar.gz"
+          cli_archive="dist/cli/nimote-connect-$RELEASE_VERSION-$PLATFORM.tar.gz"
+          if [[ "${{ matrix.os }}" == windows ]]; then
+            suffix=.exe
+            edition=(--cli-only)
+            cli_archive="dist/nimote-connect-$RELEASE_VERSION-$PLATFORM.zip"
+          fi
+          connect="dist/$PLATFORM/nimote-connect-$PLATFORM$suffix"
+          host="dist/$PLATFORM/nimotehost-$PLATFORM$suffix"
+          ./scripts/package-user-bundle.sh --host-source .host-source \
+            --binary "$connect" --version "$RELEASE_VERSION" \
+            --os ${{ matrix.os }} --arch ${{ matrix.arch }} "${edition[@]}"
+          if [[ "${{ matrix.os }}" != windows ]]; then
+            ./scripts/package-user-bundle.sh --host-source .host-source \
+              --binary "$connect" --version "$RELEASE_VERSION" \
+              --os ${{ matrix.os }} --arch ${{ matrix.arch }} --cli-only --output-dir dist/cli
+          fi
+          if [[ "${{ matrix.os }}" == darwin ]]; then
+            python3 ./scripts/audit-release.py --require-connect-license --require-obfuscated "$desktop_archive" "$cli_archive"
+          elif [[ "${{ matrix.os }}" == windows ]]; then
+            "$PYTHON" scripts/audit-release.py --require-connect-license "$cli_archive"
+          else
+            python3 ./scripts/audit-release.py --require-connect-license "$desktop_archive" "$cli_archive"
+          fi
+          test "$("$connect" version | tr -d '\r')" = "nimoteconn $RELEASE_VERSION"
+          host_release_version="$(tr -d '\r\n' < config/host-release-version.txt)"
+          test "$("$host" version | tr -d '\r')" = "nimotehost $host_release_version+connect.$RELEASE_VERSION"
+      - name: Native Windows pairing and SSH tests
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $nativeArch = go env GOHOSTARCH
+          if ($LASTEXITCODE -ne 0 -or "windows-$nativeArch" -ne $env:PLATFORM) {
+            throw "Expected a native $env:PLATFORM runner, got windows-$nativeArch"
+          }
+          go test -count=1 ./internal/cli ./internal/daemon ./internal/hostservice ./internal/auth
+          if ($LASTEXITCODE -ne 0) { throw 'Windows CLI, daemon, service, or auth tests failed' }
+          $env:NIMOTE_TEST_ISOLATED_SSH = '1'
+          $env:TS_DEBUG_ALWAYS_USE_DERP = 'true'
+          go test -count=1 -v -run '^TestHostKeysDaemonStartup$' ./internal/daemon
+          if ($LASTEXITCODE -ne 0) { throw 'Windows SSH tunnel test failed' }
+      - name: Install, restart, and uninstall the Windows bundle
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $archive = "nimote-connect-$env:RELEASE_VERSION-$env:PLATFORM"
+          $work = Join-Path $env:RUNNER_TEMP 'nimote-windows-bundle'
+          Expand-Archive -LiteralPath "dist/$archive.zip" -DestinationPath $work
+          $installer = Join-Path $work "$archive/install.ps1"
+          $connect = Join-Path $env:LOCALAPPDATA 'NimoteConnect/nimoteconn.exe'
+          $hostExecutable = Join-Path $env:LOCALAPPDATA 'NimoteHost/nimotehost.exe'
+          $config = Join-Path $env:APPDATA 'nimote-connect'
+          $sid = [Security.Principal.WindowsIdentity]::GetCurrent().User.Value
+          $task = "NimoteConnect-$sid"
+          if ((Test-Path -LiteralPath $connect) -or (Test-Path -LiteralPath $hostExecutable) -or
+              (Test-Path -LiteralPath $config) -or
+              (Get-ScheduledTask -TaskName $task -ErrorAction SilentlyContinue)) {
+            throw 'The bundle smoke test requires a disposable runner without Nimote installed'
+          }
+          try {
+            & $installer -DeferLogin
+            Get-ScheduledTask -TaskName $task -ErrorAction Stop | Out-Null
+            & $connect restart
+            if ($LASTEXITCODE -ne 0) { throw 'Could not restart the Connect scheduled task' }
+            & $connect wait-ready
+            if ($LASTEXITCODE -ne 0) { throw 'Connect failed to become ready after restart' }
+          } finally {
+            & $installer -Uninstall
+          }
+          if ((Test-Path -LiteralPath $connect) -or (Get-ScheduledTask -TaskName $task -ErrorAction SilentlyContinue)) {
+            throw 'The Connect executable or scheduled task remained after uninstall'
+          }
+      - name: Test upgrades from legacy and Community Host
+        if: runner.os != 'Windows'
+        shell: bash
+        run: |
+          set -euo pipefail
+          work="$(mktemp -d)"
+          mkdir "$work/legacy" "$work/community"
+          legacy_revision=a68b31a2e612c27d14d65129bf75ae5a4548fb9e
+          git clone --quiet --depth=1 --branch v2.4.1 https://github.com/mobiledevloperlab/nimotehost.git "$work/legacy-source"
+          test "$(git -C "$work/legacy-source" rev-parse HEAD)" = "$legacy_revision"
+          go -C "$work/legacy-source" run ./tools/build -os "${{ matrix.os }}" -arch "${{ matrix.arch }}" -version 2.4.1
+          tar -xzf "$work/legacy-source/dist/nimotehost-2.4.1-$PLATFORM.tar.gz" -C "$work/legacy"
+          host_release_version="$(tr -d '\r\n' < config/host-release-version.txt)"
+          community_archive="nimotehost-$host_release_version-community-$PLATFORM.tar.gz"
+          for file in "$community_archive"{,.sha256}; do
+            curl -fL --retry 2 -o "$work/$file" "https://github.com/mobiledevloperlab/nimotehost/releases/download/community-v$host_release_version/$file"
+          done
+          (cd "$work" && shasum -a 256 -c "$community_archive.sha256")
+          tar -xzf "$work/$community_archive" -C "$work/community"
+          tar -xzf "dist/nimote-connect-commercial-$RELEASE_VERSION-$PLATFORM.tar.gz" -C "$work"
+          NIMOTE_TEST_LEGACY_HOST="$work/legacy/nimotehost" \
+            NIMOTE_TEST_COMMUNITY_HOST="$work/community/nimotehost" \
+            NIMOTE_TEST_BUNDLE="$work/nimote-connect-commercial-$RELEASE_VERSION-$PLATFORM" \
+            go test ./internal/githubworkflow -run '^TestCommercialBundleUpgrade$' -count=1 -v
+      - uses: actions/upload-artifact@v4
+        with:
+          name: nimote-connect-commercial-${{ env.RELEASE_VERSION }}-${{ matrix.os }}-${{ matrix.arch }}
+          path: |
+            dist/nimote-connect-commercial-*.tar.gz*
+            dist/cli/nimote-connect-*.tar.gz*
+            dist/nimote-connect-*.zip*
+          if-no-files-found: error
+          overwrite: true

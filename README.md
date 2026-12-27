@@ -4,7 +4,7 @@
 
 **Connect to your development computer from your phone and pick up your terminal and AI coding sessions.**
 
-Nimote Connect is the commercial companion service for NimoteCode. It installs Connect and Host on your development computer. Use a compatible NimoteCode client to open your workspace, review changes, handle approvals, and resume work. Your project files, worktrees, and agents stay on your computer.
+Nimote Connect is an open source companion for NimoteCode. It installs Connect and Host on your development computer. Use a compatible NimoteCode client to open your workspace, review changes, handle approvals, and resume work. Your project files, worktrees, and agents stay on your computer.
 
 [Downloads and release notes](https://github.com/mobiledevloperlab/nimote-connect/releases) · [Installation and connection](docs/en/install.md)
 
@@ -30,8 +30,17 @@ Pick the archive for your system and architecture and verify it with the matchin
 
 Install, upgrade, and rollback were tested locally on macOS, with the Intel build tested under Rosetta. Linux and Windows CLI builds were cross-compiled. Native platform validation and the full connection flow with the official client are still pending.
 
-## Closed-source distribution
+## Source code
 
-**Nimote Connect's proprietary implementation is closed source.** This repository contains public product documentation, release automation, and installer packages. GitHub's automatically generated `Source code (zip)` and `Source code (tar.gz)` are snapshots of this repository. Download the platform installer from the release assets.
+The current source targets Nimote Connect 1.2.4 and pins NimoteHost 2.5.3. Pushes build installable packages in Actions. Maintainers choose which successful build to publish and whether to mark it Latest. Find published installers in [GitHub Releases](https://github.com/mobiledevloperlab/nimote-connect/releases). Pairing and public remote access require a compatible client and control plane.
 
-The commercial package uses the public NimoteHost Community core and ships third-party notices for the applicable components. [NimoteHost Community](https://github.com/mobiledevloperlab/nimotehost) · [Release maintenance guide (简体中文)](docs/release/README.md)
+Use Go 1.27.4 and Python 3 for a local build and checks:
+
+```sh
+make build CONNECT_BUILD_FLAGS=--development
+make check
+```
+
+See the [developer docs](docs/README.en.md), [build and packaging guide](docs/commercial-bundle.md), [contribution guide](CONTRIBUTING.md#english), and [security reporting guide](SECURITY.md#english). [简体中文开发文档](README.zh-CN.md)
+
+Nimote Connect is available under [Apache-2.0](LICENSE). Third-party components retain their own licenses. [Notices](NOTICE) · [Third-party notices](THIRD_PARTY_NOTICES.md) · [Release maintenance guide (简体中文)](docs/release/README.md)

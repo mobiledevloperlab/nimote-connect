@@ -1,0 +1,322 @@
+// SPDX-License-Identifier: Apache-2.0
+package main
+
+import (
+	"context"
+	"encoding/json"
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+
+	"fyne.io/fyne/v2"
+	"fyne.io/fyne/v2/container"
+	"fyne.io/fyne/v2/test"
+	"fyne.io/fyne/v2/widget"
+	"github.com/mobiledevloperlab/nimotehost/internal/desktop"
+)
+
+func TestOverviewLeadsToConnectAndSettingsRemainsReachable(t *testing.T) {
+	a := newUITestApp()
+	defer a.Quit()
+	window := &clipboardTestWindow{Window: a.NewWindow(connectProductName), clipboard: test.NewClipboard()}
+	defer window.Close()
+	u := &managerWindow{app: a, window: window, manager: &desktop.Manager{Dir: t.TempDir()}}
+	u.build("en", 0)
+	defer u.cancel()
+	u.overview.connection.OnTapped()
+	if u.currentPage != connectPage || desktopPageOrder[1] != connectPage {
+		t.Fatal("the overview action and sidebar should open Connect")
+	}
+	u.navigation.Select(len(desktopPageOrder) - 1)
+	if u.currentPage != 3 {
+		t.Fatal("the last navigation row should open settings")
+	}
+}
+
+func TestConnectBindingShowsOnlyApplicableActions(t *testing.T) {
+	home := t.TempDir()
+	t.Setenv("HOME", home)
+	directory := filepath.Join(home, ".local", "bin")
+	if err := os.MkdirAll(directory, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	fixture := `#!/bin/sh
+case "$1" in
+  desktop-info)
+    [ ! -f "$HOME/no-status" ] || exit 1
+    if [ -f "$HOME/bound" ]; then
+      if [ -f "$HOME/remote" ] && [ -f "$HOME/online" ]; then
+        printf '%s\n' '{"bound":true,"running":true,"remoteAccess":{"enabled":true,"online":true}}'
+      elif [ -f "$HOME/remote" ]; then
+        printf '%s\n' '{"bound":true,"running":true,"remoteAccess":{"enabled":true,"online":false}}'
+      else
+        printf '%s\n' '{"bound":true,"running":true,"remoteAccess":{"enabled":false,"online":false}}'
+      fi
+    else
+      printf '%s\n' '{"bound":false,"running":false,"version":"0.2.0-test","binding":"missing","approvalDetails":true}'
+    fi
+    ;;
+  doctor)
+    [ ! -f "$HOME/no-doctor" ] || exit 1
+    printf '%s\n' '{"binding":"missing","daemon":"stopped","sshTcp":"reachable"}'
+    ;;
+  desktop-login)
+    [ "$NIMOTE_CONNECT_DESKTOP_ERRORS" = 1 ] || exit 1
+    if [ -f "$HOME/expired" ]; then echo code_expired >&2; exit 1; fi
+    printf '%s\n' '{"code":"TEST-CODE","expiresAt":"2099-01-01T00:00:00Z"}'
+    while [ ! -f "$HOME/approve" ]; do sleep 0.05; done
+    touch "$HOME/bound"
+    ;;
+  restart) [ ! -f "$HOME/restart-failure" ] ;;
+  remote-access)
+    case "$2" in
+      enable) if [ -f "$HOME/no-ssh" ]; then echo ssh_unreachable >&2; exit 1; fi
+        touch "$HOME/remote" ;;
+      disable) rm -f "$HOME/remote" ;;
+      *) exit 1 ;;
+    esac
+    ;;
+  *) exit 1 ;;
+esac
+`
+	if err := os.WriteFile(filepath.Join(directory, "nimoteconn"), []byte(fixture), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	a := newUITestApp()
+	defer a.Quit()
+	applyAppearance(a, "Light")
+	w := &clipboardTestWindow{Window: a.NewWindow(connectProductName), clipboard: test.NewClipboard()}
+	defer w.Close()
+	messages, err := newMessages("en")
+	if err != nil {
+		t.Fatal(err)
+	}
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	feedback := widget.NewLabel("")
+	u := &managerWindow{app: a, window: w, messages: messages, ctx: ctx, poll: true,
+		feedback: feedback, feedbackArea: container.NewVBox(feedback)}
+	page := connectPanel(u)
+	w.SetContent(page)
+	a.dispatchNext(t)
+	visibleLabel := func(key string) bool {
+		var found bool
+		visitObjects(page, func(object fyne.CanvasObject) {
+			if label, ok := object.(*widget.Label); ok && label.Visible() && label.Text == u.t(key) {
+				found = true
+			}
+		})
+		return found
+	}
+	if !visibleLabel("connect.pageHint") || !visibleLabel("connect.methodsHint") {
+		t.Fatal("the Connect page should explain the SSH model before offering methods")
+	}
+
+	button := func(key string) *widget.Button {
+		t.Helper()
+		var found *widget.Button
+		visitObjects(page, func(object fyne.CanvasObject) {
+			if b, ok := object.(*widget.Button); ok && b.Text == u.t(key) {
+				found = b
+			}
+		})
+		if found == nil {
+			t.Fatalf("could not find %s", key)
+		}
+		return found
+	}
+	bind, unbind := button("connect.login"), button("connect.logout")
+	if !bind.Visible() || bind.Disabled() || unbind.Visible() {
+		t.Fatal("an unbound desktop should only offer binding")
+	}
+	var versionVisible bool
+	visitObjects(page, func(object fyne.CanvasObject) {
+		if label, ok := object.(*widget.Label); ok && label.Text == "Connect version 0.2.0-test" {
+			versionVisible = label.Visible()
+		}
+	})
+	if !versionVisible {
+		t.Fatal("the installed Connect version should be visible")
+	}
+	button("help.copy").OnTapped()
+	a.dispatchNext(t)
+	a.dispatchNext(t)
+	if feedback.Text != u.t("help.copied") {
+		t.Fatalf("unexpected diagnostic feedback: %q", feedback.Text)
+	}
+	if got := w.Clipboard().Content(); got != "{\"binding\":\"missing\",\"daemon\":\"stopped\",\"sshTcp\":\"reachable\"}\n" {
+		t.Fatalf("clipboard report = %q", got)
+	}
+	marker := func(name string, enabled bool) {
+		t.Helper()
+		path := filepath.Join(home, name)
+		var err error
+		if enabled {
+			err = os.WriteFile(path, nil, 0600)
+		} else {
+			err = os.Remove(path)
+		}
+		if err != nil {
+			t.Fatal(err)
+		}
+	}
+	marker("no-status", true)
+	marker("no-doctor", true)
+	u.refreshConnect()
+	a.dispatchNext(t)
+	if button("help.copy").Disabled() {
+		t.Fatal("status failure blocked diagnostics")
+	}
+	button("help.copy").OnTapped()
+	a.dispatchNext(t)
+	a.dispatchNext(t)
+	var partial map[string]string
+	if err := json.Unmarshal([]byte(w.Clipboard().Content()), &partial); err != nil ||
+		partial["failedStep"] != "doctor" || partial["lastKnownVersion"] != "0.2.0-test" || partial["time"] == "" {
+		t.Fatalf("unexpected partial diagnostic: %v", partial)
+	}
+	marker("no-status", false)
+	marker("no-doctor", false)
+	u.refreshConnect()
+	a.dispatchNext(t)
+	marker("expired", true)
+	bind.OnTapped()
+	a.dispatchNext(t)
+	if button("connect.newCode").Disabled() {
+		t.Fatal("expired code needs a working retry action")
+	}
+	marker("expired", false)
+	bind.OnTapped()
+	a.dispatchNext(t)
+	if bind.Visible() || !button("action.cancel").Visible() {
+		t.Fatal("approval should offer cancellation in place of a second bind")
+	}
+	var renderedCode, countdown bool
+	visitObjects(page, func(object fyne.CanvasObject) {
+		if label, ok := object.(*widget.Label); ok && label.Visible() {
+			renderedCode = renderedCode || label.Text == "TEST-CODE"
+			countdown = countdown || strings.HasPrefix(label.Text, "Code expires in ")
+		}
+	})
+	if !renderedCode || !countdown {
+		t.Fatal("the approval code and countdown should be displayed")
+	}
+	marker("restart-failure", true)
+	if err := os.WriteFile(filepath.Join(home, "approve"), nil, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	a.dispatchNext(t)
+	if bind.Visible() || !unbind.Visible() || unbind.Disabled() || !button("action.restart").Visible() {
+		t.Fatal("a bound desktop should offer unbind and restart")
+	}
+	var restartFailureVisible bool
+	visitObjects(page, func(object fyne.CanvasObject) {
+		if label, ok := object.(*widget.Label); ok && label.Text == u.t("connect.boundRestartFailed") {
+			restartFailureVisible = label.Visible()
+		}
+	})
+	if !restartFailureVisible {
+		t.Fatal("failed service startup after approval needs a separate message")
+	}
+	marker("restart-failure", false)
+	button("action.restart").OnTapped()
+	a.dispatchNext(t)
+	marker("no-ssh", true)
+	button("connect.remoteEnable").OnTapped()
+	a.dispatchNext(t)
+	if button("connect.retryEnable").Disabled() {
+		t.Fatal("missing SSH recovery action")
+	}
+	marker("no-ssh", false)
+	button("connect.retryEnable").OnTapped()
+	a.dispatchNext(t)
+	if button("connect.remoteDisable").Disabled() {
+		t.Fatal("the user must be able to turn remote access off while registration is pending")
+	}
+	if err := os.WriteFile(filepath.Join(home, "online"), nil, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	u.refreshConnect()
+	a.dispatchNext(t)
+	var online bool
+	visitObjects(page, func(object fyne.CanvasObject) {
+		if label, ok := object.(*widget.Label); ok && label.Text == u.t("connect.remoteOnline") {
+			online = label.Visible()
+		}
+	})
+	if !online {
+		t.Fatal("a successful registration should update the UI without another user action")
+	}
+	marker("no-status", true)
+	u.refreshConnect()
+	a.dispatchNext(t)
+	if toggle := button("connect.remoteDisable"); !toggle.Visible() || !toggle.Disabled() {
+		t.Fatal("keep the last known configuration visible and block changes when its status is stale")
+	}
+	marker("no-status", false)
+	u.refreshConnect()
+	a.dispatchNext(t)
+	if button("connect.remoteDisable").Disabled() {
+		t.Fatal("refreshing status should make configuration available again")
+	}
+	button("connect.remoteDisable").OnTapped()
+	a.dispatchNext(t)
+	if button("connect.remoteEnable").Disabled() {
+		t.Fatal("remote access should be available to enable again")
+	}
+}
+
+func TestPersonalTailscaleRefreshKeepsSavedPortAndDraft(t *testing.T) {
+	home := t.TempDir()
+	t.Setenv("HOME", home)
+	dir := filepath.Join(home, ".local", "bin")
+	if err := os.MkdirAll(dir, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	fixture := `#!/bin/sh
+case "$2" in
+  detect) printf '%s\n' '{"state":"ready","listener":"listening","ips":["100.64.0.2"],"port":22}' ;;
+  status) printf '%s\n' '{"state":"bound","tailscale":{"ip":"100.64.0.2","port":2222}}' ;;
+  *) exit 1 ;;
+esac
+`
+	if err := os.WriteFile(filepath.Join(dir, "nimoteconn"), []byte(fixture), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	app := newUITestApp()
+	defer app.Quit()
+	applyAppearance(app, "Light")
+	window := app.NewWindow(connectProductName)
+	defer window.Close()
+	messages, err := newMessages("en")
+	if err != nil {
+		t.Fatal(err)
+	}
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	u := &managerWindow{app: app, window: window, messages: messages, ctx: ctx}
+	showPersonalTailscale(u, false, func() {})
+	app.dispatchNext(t)
+	var port *widget.Entry
+	var refresh *widget.Button
+	visitObjects(window.Canvas().Overlays().Top(), func(object fyne.CanvasObject) {
+		switch widget := object.(type) {
+		case *widget.Entry:
+			port = widget
+		case *widget.Button:
+			if widget.Text == u.t("tailscale.detect") {
+				refresh = widget
+			}
+		}
+	})
+	if port == nil || port.Text != "2222" || refresh == nil {
+		t.Fatal("the form must show the saved port instead of the detected port")
+	}
+	port.SetText("3333")
+	refresh.OnTapped()
+	app.dispatchNext(t)
+	if port.Text != "3333" {
+		t.Fatalf("redetection overwrote the draft port: %q", port.Text)
+	}
+}

@@ -1,0 +1,5 @@
+{
+  "NIMOTE_CONNECT_DERP_CONTROL_PLANE": "https://us-central1-nimotecode.cloudfunctions.net/nimoteConnect",
+  "NIMOTE_CONNECT_DERP_RELEASE_URL": "https://us-central1-nimotecode.cloudfunctions.net/nimoteConnect/derp-release.json",
+  "NIMOTE_CONNECT_DERP_RELEASE_KEY": "xEYQ8iGVUP0s3HRxDvHzheU6emAmzZNCnkiviPBFOiM="
+}

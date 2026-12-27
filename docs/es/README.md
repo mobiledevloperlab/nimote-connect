@@ -4,7 +4,7 @@
 
 **Conéctate desde el móvil a tu equipo de desarrollo y continúa con el terminal y tus sesiones de programación con IA.**
 
-Nimote Connect es el servicio comercial que complementa a NimoteCode. Instala Connect y Host en tu equipo para abrir el espacio de trabajo desde un cliente compatible, revisar cambios, gestionar aprobaciones y retomar tareas. Los archivos del proyecto, los árboles de trabajo y los agentes permanecen en tu equipo.
+Nimote Connect es un servicio de código abierto que complementa a NimoteCode. Instala Connect y Host en tu equipo para abrir el espacio de trabajo desde un cliente compatible, revisar cambios, gestionar aprobaciones y retomar tareas. Los archivos del proyecto, los árboles de trabajo y los agentes permanecen en tu equipo.
 
 [Descargas y notas de versión](https://github.com/mobiledevloperlab/nimote-connect/releases) · [Instalación y conexión](install.md)
 
@@ -30,8 +30,8 @@ Selecciona el paquete de tu sistema y arquitectura y verifícalo con el archivo 
 
 La instalación, la actualización y la vuelta a la versión anterior se probaron localmente en macOS. El paquete Intel se probó mediante Rosetta. Los paquetes de Linux y Windows se compilaron de forma cruzada. Quedan pendientes las pruebas nativas y la validación del flujo completo de conexión con el cliente oficial.
 
-## Distribución de código cerrado
+## Código fuente
 
-**La implementación propietaria de Nimote Connect es de código cerrado.** Este repositorio contiene documentación pública y distribuye instaladores aprobados mediante GitHub Releases. Los archivos automáticos `Source code (zip)` y `Source code (tar.gz)` son copias del contenido del repositorio. Descarga el instalador para tu plataforma entre los archivos adjuntos de la versión.
+El código fuente de Nimote Connect está disponible bajo la licencia [Apache-2.0](../../LICENSE). Los componentes de terceros conservan sus propias licencias. Para vincular un equipo y conectarse por Internet se necesita un cliente y un plano de control compatibles.
 
-El paquete comercial usa el núcleo público de NimoteHost Community e incluye los avisos de terceros correspondientes. [NimoteHost Community](https://github.com/mobiledevloperlab/nimotehost) · [Guía de publicación (简体中文)](../release/README.md)
+[Documentación técnica (inglés)](../README.en.md) · [Avisos de terceros](../../THIRD_PARTY_NOTICES.md) · [Guía de publicación (chino simplificado)](../release/README.md)

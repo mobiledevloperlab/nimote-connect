@@ -1,0 +1,16 @@
+# GitHub Issue workflow RPC
+
+Nimote Connect and legacy full NimoteHost releases expose this workflow over
+Host protocol 1. Standalone NimoteHost Community preserves the stored tasks
+and worktrees. It advertises both Issue capabilities as false and returns
+HTTP 404 for owner requests to the Issue routes.
+
+`github_issue_tasks_v1` advertises persisted task reads; `github_issue_dispatch_v1` advertises the local Git/gh prerequisites. CLI presence does not prove account authorization. Host uses the existing local gh authorization and authenticated SSH owner channel; no new token storage or device execution permission is introduced. `POST /v1/github-tasks` accepts `request_id`, `issue_url` or `repository` + `issue_number`, absolute `directory`, `agent`, `execution_policy`, `dispatch_policy` and 1–8 `tests` (executable/argv). Default `manual` waits after passing verification; explicit `draft_pr_after_verification` permits commit/push/draft PR after validation. No merge endpoint exists.
+
+Issue title/body are fetched through gh; PR masquerading as Issue and mismatched local GitHub origin are rejected. The remote default branch is fetched and its exact SHA binds the new worktree. Stages are `queued`, `developing`, `needs_approval`, `verifying`, `verification_failed`, `ready_for_pr`, `review`, `completed`. Errors retain `failure_stage`, workspace, Session, commit/PR intent and explicit recovery operations. Completed means GitHub confirms merge; PR creation only means review. Reads never cause GitHub writes.
+
+`GET /v1/github-tasks` lists tasks; `GET /v1/github-tasks/{id}` reads one; owner-only `POST /v1/github-tasks/{id}/continue|verify|publish|refresh_pr` accepts a mandatory request ID. Session approval, verification, diff and raw output stay on existing/new Session endpoints. Scoped devices see only tasks whose Session is authorized; queued tasks are owner/global-observer only. Full SSH owner authority is required to dispatch, run tests or publish. Devices gain no same-user arbitrary command execution.
+
+Creation/start/prompt/test/action receipts deduplicate repeats. Workflow changes are staged in the isolated worktree before verification so newly created files retain the same fingerprint through publication. Branches derive from the durable task ID; a commit intent plus tree SHA and commit marker reconciles interrupted commit creation. Push repeats the same SHA without force. PR lookup by branch precedes creation; an uncertain create is not sent again when no existing PR can be confirmed. This deliberately stops for inspection instead of promising exactly-once remote effects. Startup does not silently resume agents or tests. Explicit continuation uses the original conversation ID and a new continuation prompt, never resubmits the old Issue prompt. Missing conversation identity, failed validation or uncertain operations retain work and explain the next inspection step.
+
+GitHub API contracts: [GitHub CLI API](https://cli.github.com/manual/gh_api) and [pull requests REST API](https://docs.github.com/en/rest/pulls/pulls). GitHub Enterprise hosts/forks/cross-repository PRs and automatic merge are outside this first implementation. Real Issue/Agent/phone acceptance remains pending; local protocol fixtures must not be called real GitHub acceptance.

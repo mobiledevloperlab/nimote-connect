@@ -1,0 +1,8 @@
+/docs/audits export-ignore
+/docs/history export-ignore
+/docs/planning export-ignore
+/docs/records export-ignore
+/docs/derp-deployment-review.md export-ignore
+/docs/guides/connection-ha.zh-CN.md export-ignore
+/docs/guides/connection-ha-samples.json export-ignore
+/release/nimote-connect-* export-ignore

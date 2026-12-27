@@ -1,0 +1,99 @@
+--- a/wgengine/magicsock/endpoint.go
++++ b/wgengine/magicsock/endpoint.go
+@@ -59,6 +59,11 @@
+ // to the peer.
+ type endpoint struct {
+ 	// atomically accessed; declared first for alignment reasons
++	lastRelayProof       mono.Time // last selected-relay traffic or confirmed pong, protected by mu
++	lastRelayDataSend     mono.Time // previous WireGuard batch, excludes disco probes; protected by mu
++	relayHedgePath        epAddr    // path tested in this window, protected by mu
++	relayHedgeWindow      mono.Time // protected by mu
++	relayHedgeBytes       int       // bounded duplicates per window
+ 	lastRecvWG            mono.Time // last time there were incoming packets from this peer destined for wireguard-go (e.g. not disco)
+ 	lastRecvUDPAny        mono.Time // last time there were incoming UDP packets from this peer of any kind
+ 	numStopAndResetAtomic int64
+@@ -137,6 +142,12 @@
+ }
+ 
+ func (de *endpoint) setBestAddrLocked(v addrQuality) {
++	if de.bestAddr.vni.IsSet() && (v.epAddr != de.bestAddr.epAddr || v.relayServerDisco != de.bestAddr.relayServerDisco) {
++		de.lastRelayProof = 0
++		de.lastRelayDataSend = 0
++		de.relayHedgePath = epAddr{}
++		// Keep the time and byte budget across path changes.
++	}
+ 	if v.epAddr != de.bestAddr.epAddr {
+ 		de.probeUDPLifetime.resetCycleEndpointLocked()
+ 
+@@ -591,6 +602,9 @@
+ 		// kick off discovery disco pings every trustUDPAddrDuration and mirror
+ 		// to DERP.
+ 		de.mu.Lock()
++		if src.vni.IsSet() && de.bestAddr.epAddr == src && now > de.lastRelayProof {
++			de.lastRelayProof = now
++		}
+ 		if de.heartbeatDisabled && de.bestAddr.epAddr == src {
+ 			de.trustBestAddrUntil = now.Add(trustUDPAddrDuration)
+ 		}
+@@ -975,7 +989,13 @@
+ 	if de.bestAddr.isDirect() && now.Before(de.trustBestAddrUntil) {
+ 		return false
+ 	}
+-	if !de.lastUDPRelayPathDiscovery.IsZero() && now.Sub(de.lastUDPRelayPathDiscovery) < discoverUDPRelayPathsInterval {
++	// Allow one early rediscovery after a proven relay stops responding.
++	// A new working UDP path must provide fresh evidence to rearm it.
++	proof := max(de.lastRelayProof, de.trustBestAddrUntil.Add(-trustUDPAddrDuration))
++	early := de.bestAddr.vni.IsSet() && now.After(de.trustBestAddrUntil) &&
++		proof > de.lastUDPRelayPathDiscovery && now.Sub(de.lastUDPRelayPathDiscovery) >= heartbeatInterval
++	if !early && !de.lastUDPRelayPathDiscovery.IsZero() &&
++		now.Sub(de.lastUDPRelayPathDiscovery) < discoverUDPRelayPathsInterval {
+ 		return false
+ 	}
+ 	// TODO(jwhited): consider applying 'goodEnoughLatency' suppression here,
+@@ -1113,6 +1133,31 @@
+ 
+ 	now := mono.Now()
+ 	udpAddr, derpAddr, startWGPing := de.addrForSendLocked(now)
++	// Hedge only active, unanswered relay traffic. Use the existing WireGuard
++	// ciphertext and DERP route. Fresh UDP traffic or a confirmed relay pong
++	// suppresses the hedge. An idle flow never causes additional probes.
++	if udpAddr.vni.IsSet() && !derpAddr.IsValid() && de.derpAddr.IsValid() {
++		proof := max(de.lastRelayProof, de.trustBestAddrUntil.Add(-trustUDPAddrDuration))
++		wait := max(1200*time.Millisecond, 4*de.bestAddr.latency)
++		previous := de.lastRelayDataSend
++		de.lastRelayDataSend = now
++		if !previous.IsZero() && now.Sub(proof) > wait && previous >= proof && now.Sub(previous) < heartbeatInterval*2 {
++			if now.Sub(de.relayHedgeWindow) >= wait {
++				de.relayHedgePath = udpAddr
++				de.relayHedgeWindow = now
++				de.relayHedgeBytes = 0
++				de.startDiscoPingLocked(epAddr{ap: de.derpAddr}, now, pingCLI, 0, nil)
++			}
++			n := 0
++			for _, b := range buffs {
++				n += len(b) - offset
++			}
++			if n <= (128<<10)-de.relayHedgeBytes {
++				derpAddr = de.derpAddr
++				de.relayHedgeBytes += n
++			}
++		}
++	}
+ 
+ 	if !hasUDPTransport {
+ 		// There are no UDP paths to discover; everything goes over DERP.
+@@ -1938,6 +1983,14 @@
+ 		return false
+ 	}
+ 	knownTxID = true // for naked returns below
++	// A pong authenticates the fallback using this peer's disco key and transaction.
++	// Let the normal untrusted-path logic send via both transports while UDP recovers.
++	if isDerp && sp.to == src && sp.at == de.relayHedgeWindow && de.relayHedgePath.vni.IsSet() && de.bestAddr.epAddr == de.relayHedgePath &&
++		de.lastRelayProof <= sp.at && de.trustBestAddrUntil.Add(-trustUDPAddrDuration) <= sp.at {
++		// Preserve the selected relay confirmation even on asymmetric return paths.
++		de.lastRelayProof = max(de.lastRelayProof, de.trustBestAddrUntil.Add(-trustUDPAddrDuration))
++		de.trustBestAddrUntil = 0
++	}
+ 	de.removeSentDiscoPingLocked(m.TxID, sp, discoPongReceived)
+ 
+ 	pktLen := int(pingSizeToPktLen(sp.size, src))

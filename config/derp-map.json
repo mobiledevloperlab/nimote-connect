@@ -1,0 +1,46 @@
+{
+  "Regions": {
+    "901": {
+      "RegionID": 901,
+      "RegionCode": "lax",
+      "RegionName": "Los Angeles",
+      "Nodes": [
+        {
+          "Name": "us-1",
+          "RegionID": 901,
+          "HostName": "derp-us.nimotecode.com",
+          "DERPPort": 443,
+          "STUNPort": 3478
+        }
+      ]
+    },
+    "902": {
+      "RegionID": 902,
+      "RegionCode": "sg",
+      "RegionName": "Singapore",
+      "Nodes": [
+        {
+          "Name": "sg-1",
+          "RegionID": 902,
+          "HostName": "derp-sg.nimotecode.com",
+          "DERPPort": 443,
+          "STUNPort": 3478
+        }
+      ]
+    },
+    "903": {
+      "RegionID": 903,
+      "RegionCode": "fra",
+      "RegionName": "Frankfurt",
+      "Nodes": [
+        {
+          "Name": "fra-1",
+          "RegionID": 903,
+          "HostName": "derp-fra.nimotecode.com",
+          "DERPPort": 443,
+          "STUNPort": 3478
+        }
+      ]
+    }
+  }
+}

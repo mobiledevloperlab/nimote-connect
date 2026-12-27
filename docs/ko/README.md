@@ -4,7 +4,7 @@
 
 **휴대전화에서 개발 컴퓨터에 연결해 터미널과 AI 코딩 작업을 이어가세요.**
 
-Nimote Connect는 NimoteCode와 함께 사용하는 상용 서비스입니다. 개발 컴퓨터에 Connect와 Host를 설치하면 호환 클라이언트에서 작업 공간을 열고, 변경 사항과 승인 요청을 검토하고, 진행하던 작업을 이어갈 수 있습니다. 프로젝트 파일과 작업 트리는 개발 컴퓨터에 저장되며, 에이전트도 같은 컴퓨터에서 실행됩니다.
+Nimote Connect는 NimoteCode와 함께 사용하는 오픈 소스 서비스입니다. 개발 컴퓨터에 Connect와 Host를 설치하면 호환 클라이언트에서 작업 공간을 열고, 변경 사항과 승인 요청을 검토하고, 진행하던 작업을 이어갈 수 있습니다. 프로젝트 파일과 작업 트리는 개발 컴퓨터에 저장되며, 에이전트도 같은 컴퓨터에서 실행됩니다.
 
 [다운로드 및 릴리스 노트](https://github.com/mobiledevloperlab/nimote-connect/releases) · [설치 및 연결](install.md)
 
@@ -30,8 +30,8 @@ Nimote Connect는 NimoteCode와 함께 사용하는 상용 서비스입니다. �
 
 macOS에서 로컬 설치, 업그레이드, 롤백을 검증했으며 Intel 빌드는 Rosetta에서 검증했습니다. Linux와 Windows의 CLI 패키지는 교차 컴파일했습니다. 각 운영체제의 네이티브 환경 검증과 공식 클라이언트에서의 전체 연결 과정 검증은 아직 남아 있습니다.
 
-## 비공개 소스 배포
+## 소스 코드
 
-**Nimote Connect의 독점 구현 소스는 비공개입니다.** 이 저장소는 공개 문서를 제공하며 승인된 설치 패키지를 GitHub Releases에서 배포합니다. GitHub가 자동으로 생성하는 `Source code (zip)`와 `Source code (tar.gz)`는 이 저장소의 스냅샷입니다. 설치 패키지는 릴리스 첨부 파일에서 다운로드하세요.
+Nimote Connect의 소스 코드는 [Apache-2.0](../../LICENSE) 라이선스로 공개됩니다. 제3자 구성 요소는 각각의 라이선스를 따릅니다. 기기 연결과 인터넷 원격 접속에는 호환 클라이언트와 컨트롤 플레인이 필요합니다.
 
-상용 패키지는 NimoteHost Community의 공개 코어를 사용하며 해당 구성 요소의 제3자 라이선스 고지를 포함합니다. [NimoteHost Community](https://github.com/mobiledevloperlab/nimotehost) · [릴리스 관리 가이드(중국어 간체)](../release/README.md)
+[개발자 문서(영어)](../README.en.md) · [제3자 고지](../../THIRD_PARTY_NOTICES.md) · [릴리스 관리 가이드(중국어 간체)](../release/README.md)

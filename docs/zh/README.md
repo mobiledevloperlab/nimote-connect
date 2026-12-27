@@ -4,7 +4,7 @@
 
 **从手机连回自己的开发电脑，继续终端、代码和 AI 开发任务。**
 
-Nimote Connect 是安装在开发电脑上的商业版连接与开发服务，配合 NimoteCode 使用。你可以在 Mac、Linux 或 Windows 上运行 Host，从兼容的客户端连接这台电脑，查看会话、操作终端、检查改动，或继续已有的开发任务。项目文件和工作区保存在开发电脑上，Agent 也在这台电脑上运行。
+Nimote Connect 是配合 NimoteCode 使用的开源连接与开发服务。你可以在 Mac、Linux 或 Windows 上运行 Host，从兼容的客户端连接这台电脑，查看会话、操作终端、检查改动，或继续已有的开发任务。项目文件和工作区保存在开发电脑上，Agent 也在这台电脑上运行。
 
 [下载与版本说明](https://github.com/mobiledevloperlab/nimote-connect/releases) · [安装与连接](install.md)
 
@@ -32,8 +32,8 @@ Nimote Connect 是安装在开发电脑上的商业版连接与开发服务，�
 
 这些是项目当前的打包范围。macOS 安装、升级和回滚已通过本地制品验收，其中 Intel 版通过 Rosetta 验证。Linux 和 Windows 当前有命令行交叉构建产物，原生平台验收以及正式客户端的完整连接流程仍待验证。
 
-## 闭源发行
+## 开源代码
 
-**Nimote Connect 的专有实现为闭源软件。** 本仓库用于产品介绍、公开文档和已批准的安装包分发，Git 历史只存放公开资料。GitHub Releases 自动列出的 `Source code (zip)` 和 `Source code (tar.gz)` 是本公开仓库对应标签的快照。请从同一版本的附件区下载平台安装包。
+本仓库包含 Nimote Connect 的源码、构建配置和发行包维护工具。设备绑定和公网连接需要兼容的客户端与控制面。
 
-商业包使用 [NimoteHost Community](https://github.com/mobiledevloperlab/nimotehost) 的公开核心。随包分发的第三方许可证和声明适用于各自的组件。[发布说明维护指南](../release/README.md)
+源码采用 [Apache-2.0](../../LICENSE)，第三方组件沿用各自许可。[中文开发文档](../../README.zh-CN.md) · [第三方声明](../../THIRD_PARTY_NOTICES.md#简体中文) · [发布维护指南](../release/README.md)

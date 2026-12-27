@@ -316,7 +316,7 @@ jobs:
             NIMOTE_TEST_COMMUNITY_HOST="$work/community/nimotehost" \
             NIMOTE_TEST_BUNDLE="$work/nimote-connect-gui-$RELEASE_VERSION-$PLATFORM" \
             go test ./internal/githubworkflow -run '^TestCommercialBundleUpgrade$' -count=1 -v
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: nimote-connect-bundle-${{ env.RELEASE_VERSION }}-${{ matrix.os }}-${{ matrix.arch }}
           path: |

@@ -42,4 +42,5 @@ jobs:
           BUILD_RUN_ID: ${{ inputs.build_run_id }}
           RELEASE_VERSION: ${{ inputs.release_version }}
           MARK_LATEST: ${{ inputs.mark_latest }}
+          NIMOTE_SITE_DISPATCH_TOKEN: ${{ secrets.NIMOTE_SITE_DISPATCH_TOKEN }}
         run: python3 .github/publish-release.py

@@ -51,3 +51,30 @@ class ReleasePublisherTests(unittest.TestCase):
             (root / archives[0]).write_bytes(b"modified")
             with self.assertRaisesRegex(ValueError, "SHA-256"):
                 PUBLISH["verify_assets"](root, version)
+
+    def test_release_requires_matching_source_version_and_notes(self):
+        self.assertEqual(PUBLISH["verify_source_version"]("1.2.4", "1.2.4\n"), "1.2.4")
+        self.assertEqual(PUBLISH["verify_source_version"]("1.2.4-rc.1", "1.2.4"), "1.2.4")
+        for version, source in (("1.2.5", "1.2.4"), ("1.2.4", "1.2.5")):
+            with self.subTest(version=version, source=source), self.assertRaisesRegex(ValueError, "release-version.txt"):
+                PUBLISH["verify_source_version"](version, source)
+
+        notes = "# Nimote Connect v1.2.4 Release Notes\n"
+        self.assertEqual(PUBLISH["verify_release_notes"](notes, "1.2.4"), notes)
+        for bad in ("", "   \n", "# Something else\n"):
+            with self.subTest(notes=bad), self.assertRaises(ValueError):
+                PUBLISH["verify_release_notes"](bad, "1.2.4")
+
+    def test_stable_release_dispatches_site_refresh_when_configured(self):
+        calls = []
+        def run(*args, **kwargs):
+            calls.append((args, kwargs))
+        self.assertFalse(PUBLISH["notify_site"]("v1.2.4", "", run=run))
+        self.assertEqual(calls, [])
+        self.assertTrue(PUBLISH["notify_site"]("v1.2.4", "site-token", run=run))
+        self.assertEqual(len(calls), 1)
+        args, kwargs = calls[0]
+        self.assertEqual(args[0][:4], ["gh", "api", "repos/mobiledevloperlab/nimotecode/dispatches", "--input"])
+        self.assertIn('"event_type": "nimote-connect-release"', kwargs["input"])
+        self.assertIn('"tag": "v1.2.4"', kwargs["input"])
+        self.assertEqual(kwargs["env"]["GH_TOKEN"], "site-token")

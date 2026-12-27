@@ -13,10 +13,10 @@ DESKTOP_ID = "com.nimote.conn.desktop"
 
 
 def patch(source, before, after, count=1):
-    text = source.read_text()
+    text = source.read_text(encoding="utf-8")
     if text.count(before) != count:
         raise SystemExit(f"Pinned Host source no longer matches the overlay in {source.name}: {before!r}")
-    source.write_text(text.replace(before, after))
+    source.write_text(text.replace(before, after), encoding="utf-8")
 
 
 def main():
@@ -27,11 +27,11 @@ def main():
         return
     gui = host_source / "cmd" / "nimotehost-gui"
     for catalog in sorted((gui / "translations").glob("*.json")):
-        base = {key: value.replace("NimoteHost", PRODUCT) for key, value in json.loads(catalog.read_text()).items()}
-        addition = json.loads((overlay / "translations" / catalog.name).read_text())
+        base = {key: value.replace("NimoteHost", PRODUCT) for key, value in json.loads(catalog.read_text(encoding="utf-8")).items()}
+        addition = json.loads((overlay / "translations" / catalog.name).read_text(encoding="utf-8"))
         if base.keys() & addition.keys():
             raise SystemExit(f"Commercial translation keys overlap Host keys in {catalog.name}")
-        catalog.write_text(json.dumps(base | addition, ensure_ascii=False, indent=2, sort_keys=True) + "\n")
+        catalog.write_text(json.dumps(base | addition, ensure_ascii=False, indent=2, sort_keys=True) + "\n", encoding="utf-8")
     for source in overlay.glob("*.go.in"):
         shutil.copyfile(source, gui / source.stem)
     window = gui / "window.go"
@@ -79,7 +79,7 @@ func newSettingsPanel(''')
 
 
 def apply_linked_build_info(builder):
-    entry = re.findall(r'if info\.Path != "[^"]+/nimote-connect/cmd/nimotehost" \{', builder.read_text())
+    entry = re.findall(r'if info\.Path != "[^"]+/nimote-connect/cmd/nimotehost" \{', builder.read_text(encoding="utf-8"))
     if len(entry) != 1:
         raise SystemExit("Pinned Host builder no longer contains the linked Host entry-point check")
     replacement = 'if info.Path != "github.com/mobiledevloperlab/nimote-connect/cmd/nimotehost" {'

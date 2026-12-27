@@ -13,7 +13,7 @@ class DocumentationTests(unittest.TestCase):
         for name in ('docs', 'deploy', 'scripts', 'test'):
             pages.extend((ROOT / name).rglob('*.md'))
         for page in pages:
-            for target in re.findall(r'\]\(([^)]+)\)', page.read_text()):
+            for target in re.findall(r'\]\(([^)]+)\)', page.read_text(encoding="utf-8")):
                 target = target.strip('<>')
                 if urllib.parse.urlsplit(target).scheme:
                     continue

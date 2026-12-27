@@ -134,10 +134,10 @@ def license_present(digests, prefix):
 def audit(archive, require_obfuscated=False, require_connect_license=False):
     name = archive.name.removesuffix(".tar.gz").removesuffix(".zip")
     prefix, os_name, arch = name.rsplit("-", 2)
-    commercial = prefix.startswith("nimote-connect-")
-    cli = commercial and not prefix.startswith("nimote-connect-commercial-")
+    connect_bundle = prefix.startswith("nimote-connect-")
+    cli = connect_bundle and not prefix.startswith("nimote-connect-gui-")
     desktop = prefix.startswith("nimotehost-gui-")
-    flavor = ("nimote-connect-" if cli else "nimote-connect-commercial-" if commercial
+    flavor = ("nimote-connect-" if cli else "nimote-connect-gui-" if connect_bundle
               else "nimotehost-gui-" if desktop else "nimotehost-")
     check(prefix.startswith(flavor), "unrecognized archive filename")
     version = prefix.removeprefix(flavor)
@@ -145,26 +145,26 @@ def audit(archive, require_obfuscated=False, require_connect_license=False):
     with archive.open("rb") as source:
         check(sidecar == [file_hash(source), archive.name],
               "archive sidecar mismatch")
-    metadata, digests, executables = collect(archive, name if commercial else None)
+    metadata, digests, executables = collect(archive, name if connect_bundle else None)
     check_manifest(metadata, digests)
 
-    host_root = "host/" if commercial else ""
+    host_root = "host/" if connect_bundle else ""
     host = json.loads(metadata[host_root + "BUILD.json"])
     binary = host_root + ("nimotehost.exe" if os_name == "windows" else "nimotehost")
     host_version = version
-    if commercial:
+    if connect_bundle:
         host_release_version = (Path(__file__).resolve().parents[1] / "config/host-release-version.txt").read_text(encoding="utf-8").strip()
         host_version = f"{host_release_version}+connect.{version}"
     deps = check_build(host, digests, binary,
-                       (CONNECT if commercial else HOST) + "/cmd/nimotehost",
+                       (CONNECT if connect_bundle else HOST) + "/cmd/nimotehost",
                        host_version, (os_name, arch))
-    check(host["Edition"] == ("connect" if commercial else "community") and
+    check(host["Edition"] == ("connect" if connect_bundle else "community") and
           host["Protocol"] == host["MinProtocol"] == 1, "unexpected Host edition or protocol")
     check((host["OS"], host["Arch"]) == (os_name, arch), "Host manifest platform mismatch")
     check(all(host_root + name in digests for name in ("LICENSE", "NOTICE", "MODULES.json")),
           "incomplete Host distribution")
     obfuscated = False
-    if commercial:
+    if connect_bundle:
         check_manifest(metadata, digests, host_root)
         installer = "install.ps1" if os_name == "windows" else "install.sh"
         check(installer in digests and "THIRD_PARTY_NOTICES.md" in digests,
@@ -174,7 +174,7 @@ def audit(archive, require_obfuscated=False, require_connect_license=False):
                   "missing Nimote Connect license or notice")
         pin = (Path(__file__).resolve().parents[1] / "config/host-source-revision.txt").read_text(encoding="utf-8").strip()
         check(any(module == HOST and version.endswith("-" + pin[:12]) for module, version in deps),
-              "commercial Host Go module pin mismatch")
+              "Connect Host Go module pin mismatch")
         connect = json.loads(metadata["BUILD.json"])
         connect_binary = "nimote-connect.exe" if os_name == "windows" else "nimote-connect"
         deps |= check_build(connect, digests, connect_binary,
@@ -194,7 +194,7 @@ def audit(archive, require_obfuscated=False, require_connect_license=False):
         license_paths = [f"licenses/{approved[dep]}/" for dep in sorted(deps)]
 
     if require_obfuscated:
-        check(obfuscated and os_name == "darwin", "expected an obfuscated commercial macOS archive")
+        check(obfuscated and os_name == "darwin", "expected an obfuscated Connect macOS archive")
     license_paths.append("licenses/go/")
     gui_manifest = host_root + "GUI-MODULES.json"
     if gui_manifest in metadata:
@@ -202,7 +202,7 @@ def audit(archive, require_obfuscated=False, require_connect_license=False):
         license_paths.extend(
             f"{host_root}licenses-gui/{dep['module']}@{dep['version']}/"
             for dep in json.loads(metadata[gui_manifest]))
-        if commercial and os_name == "darwin":
+        if connect_bundle and os_name == "darwin":
             import plistlib
 
             app_root = host_root + "NimoteConn.app/Contents/"
@@ -217,12 +217,12 @@ def audit(archive, require_obfuscated=False, require_connect_license=False):
             check_macho(executables, host_root + gui, arch, obfuscated)
             check(digests[app_root + "MacOS/nimotehost"] == digests[binary],
                   "desktop bundle contains a different Host executable")
-        elif commercial and os_name == "linux":
+        elif connect_bundle and os_name == "linux":
             entry = metadata[host_root + "nimoteconn.desktop"].decode().splitlines()
             check(all(line in entry for line in ("Name=NimoteConn", "Exec=nimoteconn-gui", "Icon=nimoteconn")),
                   "incorrect NimoteConn desktop entry")
             gui = "nimoteconn-gui"
-        elif commercial and os_name == "windows":
+        elif connect_bundle and os_name == "windows":
             gui = "nimoteconn-gui.exe"
         else:
             gui = {"darwin": "NimoteHost.app/Contents/MacOS/nimotehost-gui",
@@ -237,7 +237,7 @@ def audit(archive, require_obfuscated=False, require_connect_license=False):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--require-obfuscated", action="store_true", help="require commercial macOS Garble artifacts")
+    parser.add_argument("--require-obfuscated", action="store_true", help="require Connect macOS Garble artifacts")
     parser.add_argument("--require-connect-license", action="store_true",
                         help="require the Nimote Connect license and notice in Connect archives")
     parser.add_argument("archives", nargs="+", type=Path)

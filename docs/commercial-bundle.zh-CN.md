@@ -28,7 +28,7 @@ version="$(cat internal/buildinfo/release-version.txt)"
 ```sh
 make check
 python3 scripts/audit-release.py --require-connect-license \
-  "dist/nimote-connect-commercial-$version-darwin-arm64.tar.gz"
+  "dist/nimote-connect-gui-$version-darwin-arm64.tar.gz"
 ```
 
 归档包含 Connect 的 `LICENSE`、`NOTICE`、第三方声明、Host 及依赖许可证、构建清单和校验值。发布标签、归档文件名和二进制版本应使用同一版本。官方 CLI 制品可通过 `./release-all.sh [输出目录]` 暂存，该脚本使用官方 DERP 构建配置。输出目录也可通过 `NIMOTE_RELEASE_DIR` 设置，默认使用仓库下的 `dist/release/`。

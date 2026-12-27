@@ -13,7 +13,7 @@ Host code comes from the Go module revision recorded in go.mod and go.sum.
 config/host-source-revision.txt pins the same full Git commit for GUI source
 and license packaging. The package builder archives that commit before
 building the desktop, so local uncommitted changes cannot enter it. It rejects
-Go module replacements for release packaging. The commercial repository owns
+Go module replacements for release packaging. The Nimote Connect repository owns
 GitHub Issue parsing and dispatch, stage recovery, test sequencing, draft PR
 publication and PR status. Source moved from the previously published release
 retains its existing Apache-2.0 notice. Core Host remains the only
@@ -53,7 +53,7 @@ MSYS2 MinGW-w64 on amd64 or the clangarm64 toolchain on ARM64. Select --cli-only
 headless bundle, including on a different build OS. Standalone binaries use
 `nimote-connect-<os>-<arch>` and `nimotehost-<os>-<arch>` with `.exe` on Windows.
 CLI archives use `nimote-connect-<version>-<os>-<arch>.tar.gz` or `.zip`
-on Windows, and desktop archives use `nimote-connect-commercial-<version>-<os>-<arch>.tar.gz`
+on Windows, and desktop archives use `nimote-connect-gui-<version>-<os>-<arch>.tar.gz`
 or `.zip` on Windows, each with a matching `.sha256` sidecar. The bundled Host has its own BUILD.json
 and checksum manifest. The root manifest identifies the Connect executable
 and includes checksums for both programs.
@@ -106,7 +106,7 @@ services with state retention, then run setup from the verified v2.4.1
 archive as the same user. An unverified restore or manual service definition
 outside the fixed paths requires operator review.
 
-Run ./install.sh --uninstall from the extracted commercial bundle. The
+Run ./install.sh --uninstall from the extracted Connect bundle. The
 installer removes the two managed services and binaries while retaining the
 binding and Host state. The installed Host rejects remote deployment upgrades
 through its bootstrap command. Commercial updates use the Connect installer
@@ -132,7 +132,7 @@ Connect's configured HTTPS URL is recorded in [the build configuration](../confi
 
 | Check | What to verify |
 | --- | --- |
-| Artifact and upgrade | Run `scripts/audit-release.py` on the archive. The commercial CI matrix tests the desktop overlay against the pinned Host source and exercises the built bundle against the stable Host baseline. |
+| Artifact and upgrade | Run `scripts/audit-release.py` on the archive. The release CI matrix tests the desktop overlay against the pinned Host source and exercises the built bundle against the stable Host baseline. |
 | Local user services | Run `nimoteconn doctor` on the computer and `nimoteconn host status` separately. The JSON report lists the Connect binary version, binding readability, daemon state, saved remote-access state and a local SSH TCP probe. NimoteConn → Connect → Copy diagnostics copies the same report. |
 | Registration | With remote access enabled, wait for Connect to show **Online**, then refresh the devices in NimoteCode. The version in NimoteCode is the last version reported to the control plane. After an upgrade with remote access off, use the version on the computer to verify the installed binary. |
 | End-to-end connectivity | Create a new workspace from a test phone, verify the SSH host key and open a session. Exercise Nimote direct, DERP and personal Tailscale separately when those paths are part of the release. A configured Tailscale route can appear while the computer is offline on Nimote Connect. |

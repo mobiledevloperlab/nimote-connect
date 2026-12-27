@@ -3,7 +3,37 @@ name: Build and test
 on:
   push:
     branches: [master]
+    paths:
+      - 'cmd/**'
+      - 'config/**'
+      - 'desktop/**'
+      - 'internal/**'
+      - 'scripts/**'
+      - 'test/**'
+      - 'tools/**'
+      - 'go.mod'
+      - 'go.sum'
+      - 'Makefile'
+      - 'release-all.sh'
+      - '.github/workflows/ci.yml'
+      - '.github/publish-release.py'
+      - '!**/*.md'
   pull_request:
+    paths:
+      - 'cmd/**'
+      - 'config/**'
+      - 'desktop/**'
+      - 'internal/**'
+      - 'scripts/**'
+      - 'test/**'
+      - 'tools/**'
+      - 'go.mod'
+      - 'go.sum'
+      - 'Makefile'
+      - 'release-all.sh'
+      - '.github/workflows/ci.yml'
+      - '.github/publish-release.py'
+      - '!**/*.md'
   workflow_dispatch:
     inputs:
       release_version:

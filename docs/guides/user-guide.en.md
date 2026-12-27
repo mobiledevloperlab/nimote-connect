@@ -10,9 +10,9 @@ Obtain the commercial bundle for your platform and the SHA-256 checksum from the
 ./install.sh
 ```
 
-The bundle installs Connect and Host. macOS requires an active desktop login. Linux requires a systemd user session. After installing a desktop bundle, run `~/.local/bin/nimoteconn gui --connect` to choose a connection method. The CLI bundle prompts for approval on first install. Use `--defer-login` to install for existing SSH or bind later, or `--login` to pair during desktop installation. Upgrades retain an existing binding. Use `--skip-login` when an existing binding is required.
+The bundle installs Connect and Host. macOS requires an active desktop login. Linux requires a systemd user session. After installing a desktop bundle, run `~/.local/bin/nimoteconn gui --connect` on macOS or Linux, or `%LOCALAPPDATA%\NimoteConnect\nimoteconn.exe gui --connect` on Windows, to choose a connection method. The CLI bundle prompts for approval on first install. Use `--defer-login` to install for existing SSH or bind later, or `--login` to pair during desktop installation. Upgrades retain an existing binding. Use `--skip-login` when an existing binding is required.
 
-For Windows x64 or ARM64, extract the CLI ZIP and run `.\install.ps1` in PowerShell as the logged-in user. Use `-SkipLogin` with an existing binding, `-DeferLogin` to bind later, or `-Uninstall` to remove the services. Scheduled tasks run while this user is logged in. The CLI is at `%LOCALAPPDATA%\NimoteConnect\nimoteconn.exe`. Before enabling public remote access, start Windows OpenSSH Server on TCP port 22 and confirm that this user can read its public host keys.
+Windows x64 and ARM64 provide CLI and desktop ZIP bundles, both using the PowerShell installer. After extracting, run `.\install.ps1` in PowerShell as the signed-in user. Use `-SkipLogin` for an existing binding, `-DeferLogin` to bind later, or `-Uninstall` to remove the services and executables. Background tasks run when that user signs in. The CLI is at `%LOCALAPPDATA%\NimoteConnect\nimoteconn.exe`. Before enabling public access, start Windows OpenSSH Server, confirm it listens on TCP 22, and make sure the current user can read the host public key files.
 
 To switch from NimoteHost Community, run `./install.sh` as the same user who installed Community. The installer checks the existing Host and running tasks before requesting pairing. Wait for any running work to finish. A standard installation switches to the Connect-managed Host in place and retains Host data, session history and the existing SSH entry. Use the Connect installer for subsequent updates.
 
@@ -20,7 +20,7 @@ Use the new commercial installer to upgrade. Active Host tasks block replacement
 
 ## Connect
 
-Existing SSH and personal Tailscale connections use the same SSH account and Host RPC. The SSH command is available at `~/.local/bin/nimotehost`. Open `~/Applications/NimoteConn.app` on macOS or run `~/.local/bin/nimoteconn gui --connect` with a Linux desktop bundle.
+Existing SSH and personal Tailscale connections use the same SSH account and Host RPC. The SSH command is available at `~/.local/bin/nimotehost`. Open `~/Applications/NimoteConn.app` on macOS, run `~/.local/bin/nimoteconn gui --connect` with a Linux desktop bundle, or run `%LOCALAPPDATA%\NimoteConnect\nimoteconn.exe gui --connect` with a Windows desktop bundle.
 
 For internet access or to sync a personal Tailscale connection, bind the computer from **Connect** or run `nimoteconn login`. In NimoteCode on your phone, enter the device code and approve the computer. Both devices must use the same Nimote service.
 

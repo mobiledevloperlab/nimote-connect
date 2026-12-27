@@ -51,10 +51,9 @@ def notify_site(tag, token, run=subprocess.run):
 def expected_archives(version):
     for system in ("darwin", "linux", "windows"):
         for arch in ("amd64", "arm64"):
-            suffix = "zip" if system == "windows" else "tar.gz"
-            yield f"nimote-connect-{version}-{system}-{arch}.{suffix}"
-            if system != "windows":
-                yield f"nimote-connect-commercial-{version}-{system}-{arch}.tar.gz"
+            extension = "zip" if system == "windows" else "tar.gz"
+            yield f"nimote-connect-{version}-{system}-{arch}.{extension}"
+            yield f"nimote-connect-commercial-{version}-{system}-{arch}.{extension}"
 
 
 def verify_assets(directory, version):

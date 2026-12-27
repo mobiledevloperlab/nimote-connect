@@ -26,9 +26,9 @@ Nimote Connect 是配合 NimoteCode 使用的开源连接与开发服务。你�
 
 | 平台 | 架构 | 安装包 |
 | --- | --- | --- |
-| macOS | Apple 芯片 `arm64`、Intel `amd64` | `.tar.gz`，CLI 或桌面应用的供应情况见发布说明 |
-| Linux | `amd64`、`arm64` | 命令行 `.tar.gz`，需要 systemd 用户会话 |
-| Windows | `amd64`（x64）、`arm64` | 命令行 `.zip`，通过 PowerShell 安装，后台任务在当前用户登录时运行 |
+| macOS | Apple 芯片 `arm64`、Intel `amd64` | 命令行与桌面 `.tar.gz` |
+| Linux | `amd64`、`arm64` | 命令行与桌面 `.tar.gz`，需要 systemd 用户会话 |
+| Windows | `amd64`（x64）、`arm64` | 命令行与桌面 `.zip`，通过 PowerShell 安装，后台任务在当前用户登录时运行 |
 
 GitHub Actions 在各平台的原生 runner 上构建安装包，在 macOS 和 Linux 上检查从旧版及社区版 Host 升级的流程，在 Windows 上检查安装、重启和卸载。已发布的安装包及客户端验证范围以各版本的发布说明为准。
 

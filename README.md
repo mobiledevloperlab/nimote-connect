@@ -24,9 +24,9 @@ Pick the archive for your system and architecture and verify it with the matchin
 
 | Platform | Architectures | Package |
 | --- | --- | --- |
-| macOS | Apple silicon `arm64`, Intel `amd64` | `.tar.gz`, see the release notes for CLI or desktop availability |
-| Linux | `amd64`, `arm64` | CLI `.tar.gz`, requires a systemd user session |
-| Windows | `amd64` (x64), `arm64` | CLI `.zip` with a PowerShell installer and per-user background tasks |
+| macOS | Apple silicon `arm64`, Intel `amd64` | CLI and desktop `.tar.gz` |
+| Linux | `amd64`, `arm64` | CLI and desktop `.tar.gz`, requires a systemd user session |
+| Windows | `amd64` (x64), `arm64` | CLI and desktop `.zip` with a PowerShell installer and per-user background tasks |
 
 GitHub Actions builds packages on native runners. It checks legacy and Community Host upgrades on macOS and Linux, and install, restart, and uninstall on Windows. See the notes for each release for its published packages and client validation.
 

@@ -127,6 +127,9 @@ try {
     }
     if (Test-Path -LiteralPath $backup) { Remove-Item -LiteralPath $backup -Force }
     Write-Output "Installed Nimote Connect at $installedConnect"
+    if (Test-Path -LiteralPath (Join-Path $env:LOCALAPPDATA 'NimoteHost\nimoteconn-gui.exe') -PathType Leaf) {
+        Write-Output 'Open the desktop app: & "$env:LOCALAPPDATA\NimoteConnect\nimoteconn.exe" gui --connect'
+    }
     if (-not (Test-Path -LiteralPath $binding -PathType Leaf)) {
         Write-Output 'Bind for internet access: & "$env:LOCALAPPDATA\NimoteConnect\nimoteconn.exe" login'
     }

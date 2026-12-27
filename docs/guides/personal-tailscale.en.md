@@ -11,7 +11,7 @@ Use this path to reach a computer's OpenSSH service from NimoteCode over your ow
 3. Enable OpenSSH on the computer and confirm it listens on the tailnet address or an interface that covers it. Use the operating system account that runs Host. Allow the phone to access the selected SSH TCP port in your tailnet and host firewall policies.
 4. Verify the connection from a second tailnet device. Confirm the SSH host fingerprint from the computer before accepting it on the phone.
 
-macOS uses **System Settings → General → Sharing → Remote Login**. On Linux, use your distribution's OpenSSH server. On Windows, confirm the OpenSSH Server service is running and use direct SSH, or the CLI if your deployment supports bound-device synchronization.
+macOS uses **System Settings → General → Sharing → Remote Login**. On Linux, use your distribution's OpenSSH server. On Windows, confirm the OpenSSH Server service is running and use direct SSH, or configure bound-device synchronization through the desktop app or CLI if your deployment supports it.
 
 ## Connect in NimoteCode
 

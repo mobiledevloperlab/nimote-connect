@@ -10,9 +10,9 @@
 ./install.sh
 ```
 
-安装包同时安装 Connect 和 Host。macOS 需要已登录的图形用户会话，Linux 需要 systemd 用户会话。桌面包安装完成后，运行 `~/.local/bin/nimoteconn gui --connect` 选择连接方式。CLI 包首次安装会显示设备码，可用 `--defer-login` 先安装，再使用已有 SSH 或稍后绑定。已有绑定会自动保留，`--skip-login` 可用于要求已有绑定的升级。若希望在桌面包安装期间绑定，可加 `--login`。
+安装包同时安装 Connect 和 Host。macOS 需要已登录的图形用户会话，Linux 需要 systemd 用户会话。桌面包安装完成后，macOS 和 Linux 运行 `~/.local/bin/nimoteconn gui --connect`，Windows 运行 `%LOCALAPPDATA%\NimoteConnect\nimoteconn.exe gui --connect` 选择连接方式。CLI 包首次安装会显示设备码，可用 `--defer-login` 先安装，再使用已有 SSH 或稍后绑定。已有绑定会自动保留，`--skip-login` 可用于要求已有绑定的升级。若希望在桌面包安装期间绑定，可加 `--login`。
 
-Windows x64 和 ARM64 使用 CLI ZIP。解压后，以当前登录用户在 PowerShell 运行 `.\install.ps1`。已有绑定可加 `-SkipLogin`，稍后绑定用 `-DeferLogin`，卸载用 `-Uninstall`。后台任务在该用户登录时运行。CLI 位于 `%LOCALAPPDATA%\NimoteConnect\nimoteconn.exe`。启用公网连接前，请启动 Windows OpenSSH Server，确认它监听 TCP 22，且当前用户可读取主机公钥文件。
+Windows x64 和 ARM64 提供 CLI 与桌面 ZIP，均使用 PowerShell 安装器。解压后，以当前登录用户在 PowerShell 运行 `.\install.ps1`。已有绑定可加 `-SkipLogin`，稍后绑定用 `-DeferLogin`，卸载用 `-Uninstall`。后台任务在该用户登录时运行。CLI 位于 `%LOCALAPPDATA%\NimoteConnect\nimoteconn.exe`。启用公网连接前，请启动 Windows OpenSSH Server，确认它监听 TCP 22，且当前用户可读取主机公钥文件。
 
 已经使用 NimoteHost Community 时，以原来安装 Community 的同一系统用户运行 `./install.sh`。安装器会在设备绑定前检查原 Host 和运行中的任务。任务结束后再重试。标准安装会原地切换到 Connect 管理的 Host，保留历史记录、Host 数据及原有 SSH 入口。升级后继续用 Connect 安装包更新。
 
@@ -20,7 +20,7 @@ Windows x64 和 ARM64 使用 CLI ZIP。解压后，以当前登录用户在 Powe
 
 ## 连接
 
-已有 SSH 或用户自有 Tailscale 的环境，继续通过原 SSH 账户连接。SSH 命令路径为 `~/.local/bin/nimotehost`。macOS 桌面版也可打开 `~/Applications/NimoteConn.app` 后进入「连接」。Linux 的 GUI 入口要求安装含桌面的制品。
+已有 SSH 或用户自有 Tailscale 的环境，继续通过原 SSH 账户连接。SSH 命令路径为 `~/.local/bin/nimotehost`。macOS 桌面版也可打开 `~/Applications/NimoteConn.app` 后进入「连接」。Linux 和 Windows 的 GUI 入口要求安装含桌面的制品。
 
 要使用公网或同步个人 Tailscale 配置，在桌面「连接」页绑定设备，或运行 `nimoteconn login`，然后在手机上的 NimoteCode 中输入设备码并批准。手机和电脑须使用同一套 Nimote 服务。
 

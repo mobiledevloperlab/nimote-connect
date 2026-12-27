@@ -9,7 +9,7 @@
 ## 安装与绑定
 
 1. **在要连接的电脑上安装。** 解压并进入安装包目录。macOS 和 Linux 用日常登录账户运行 `./install.sh`，Windows 在 PowerShell 中运行 `.\install.ps1`。安装包同时安装 Connect 和 Host。
-2. **选择连接方式。** 桌面包安装完成后，运行 `~/.local/bin/nimoteconn gui --connect`。CLI 包默认在首装时显示设备码。若先使用已有 SSH，可用 `./install.sh --defer-login` 或 `.\install.ps1 -DeferLogin` 稍后绑定。升级时使用原安装账户可保留绑定。若要求已有绑定，使用 `./install.sh --skip-login` 或 `.\install.ps1 -SkipLogin`。
+2. **选择连接方式。** 桌面包安装完成后，macOS 和 Linux 运行 `~/.local/bin/nimoteconn gui --connect`，Windows 运行 `%LOCALAPPDATA%\NimoteConnect\nimoteconn.exe gui --connect`。CLI 包默认在首装时显示设备码。若先使用已有 SSH，可用 `./install.sh --defer-login` 或 `.\install.ps1 -DeferLogin` 稍后绑定。升级时使用原安装账户可保留绑定。若要求已有绑定，使用 `./install.sh --skip-login` 或 `.\install.ps1 -SkipLogin`。
 3. **启用 OpenSSH。** macOS 可从「系统设置 → 通用 → 共享 → 远程登录」开启。Linux 或 Windows 需启用 OpenSSH Server。
 
 ## 从 NimoteCode 连接

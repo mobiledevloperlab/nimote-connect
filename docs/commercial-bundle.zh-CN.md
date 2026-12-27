@@ -6,7 +6,7 @@
 
 ## 构建
 
-需要 Go 1.27.4 和 Python 3。构建 macOS 发布版前运行 `go install mvdan.cc/garble@v0.18.0`。桌面包需要目标平台的图形构建环境。Linux 桌面构建还需要 C 编译器、Mesa GL、X.Org、Wayland 和 xkbcommon 开发包。
+需要 Go 1.27.4 和 Python 3。构建 macOS 发布版前运行 `go install mvdan.cc/garble@v0.18.0`。桌面包需要目标平台的图形构建环境。Linux 桌面构建还需要 C 编译器、Mesa GL、X.Org、Wayland 和 xkbcommon 开发包；Windows 桌面构建使用 MSYS2 MinGW-w64（amd64）或 clangarm64（arm64）工具链。
 
 在仓库根目录执行：
 
@@ -19,7 +19,7 @@ version="$(cat internal/buildinfo/release-version.txt)"
   --version "$version" --os darwin --arch arm64
 ```
 
-以上打包命令以 macOS ARM64 桌面包为例。用 `--cli-only` 构建无桌面的包。Windows 发布 ZIP 包和 PowerShell 安装器。打包前确保 Connect 二进制与所选系统、架构和版本一致。
+以上打包命令以 macOS ARM64 桌面包为例。用 `--cli-only` 构建无桌面的包。Windows 的 CLI 与桌面包均发布 ZIP 包和使用 PowerShell 安装器。打包前确保 Connect 二进制与所选系统、架构和版本一致。
 
 推送到默认分支后，Actions 会构建源码中记录的版本。验收后可通过[手动发布工作流](release/README.md)选择构建和版本，并决定是否将该正式版设为 Latest。
 

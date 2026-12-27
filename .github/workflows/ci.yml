@@ -141,6 +141,20 @@ jobs:
         run: |
           sudo apt-get update
           sudo apt-get install -y gcc libgl1-mesa-dev xorg-dev libwayland-dev libxkbcommon-dev wayland-protocols
+      - name: Install Windows desktop build prerequisites
+        if: runner.os == 'Windows' && matrix.arch == 'amd64'
+        shell: bash
+        run: echo 'C:/msys64/mingw64/bin' >> "$GITHUB_PATH"
+      - name: Install Windows ARM64 desktop build prerequisites
+        if: runner.os == 'Windows' && matrix.arch == 'arm64'
+        shell: pwsh
+        run: |
+          $env:MSYSTEM = 'CLANGARM64'
+          & C:/msys64/usr/bin/bash.exe -lc 'pacman -Sy --noconfirm --needed mingw-w64-clang-aarch64-toolchain'
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          'C:/msys64/clangarm64/bin' >> $env:GITHUB_PATH
+          'CC=clang' >> $env:GITHUB_ENV
+          'CXX=clang++' >> $env:GITHUB_ENV
       - name: Download pinned Go dependencies
         shell: bash
         run: |
@@ -182,28 +196,25 @@ jobs:
           go mod verify
           ./scripts/build.sh --production-derp --version "$RELEASE_VERSION"
           suffix=""
-          edition=()
           desktop_archive="dist/nimote-connect-commercial-$RELEASE_VERSION-$PLATFORM.tar.gz"
           cli_archive="dist/cli/nimote-connect-$RELEASE_VERSION-$PLATFORM.tar.gz"
           if [[ "${{ matrix.os }}" == windows ]]; then
             suffix=.exe
-            edition=(--cli-only)
-            cli_archive="dist/nimote-connect-$RELEASE_VERSION-$PLATFORM.zip"
+            desktop_archive="dist/nimote-connect-commercial-$RELEASE_VERSION-$PLATFORM.zip"
+            cli_archive="dist/cli/nimote-connect-$RELEASE_VERSION-$PLATFORM.zip"
           fi
           connect="dist/$PLATFORM/nimote-connect-$PLATFORM$suffix"
           host="dist/$PLATFORM/nimotehost-$PLATFORM$suffix"
           ./scripts/package-user-bundle.sh --host-source .host-source \
             --binary "$connect" --version "$RELEASE_VERSION" \
-            --os ${{ matrix.os }} --arch ${{ matrix.arch }} "${edition[@]}"
-          if [[ "${{ matrix.os }}" != windows ]]; then
-            ./scripts/package-user-bundle.sh --host-source .host-source \
-              --binary "$connect" --version "$RELEASE_VERSION" \
-              --os ${{ matrix.os }} --arch ${{ matrix.arch }} --cli-only --output-dir dist/cli
-          fi
+            --os ${{ matrix.os }} --arch ${{ matrix.arch }}
+          ./scripts/package-user-bundle.sh --host-source .host-source \
+            --binary "$connect" --version "$RELEASE_VERSION" \
+            --os ${{ matrix.os }} --arch ${{ matrix.arch }} --cli-only --output-dir dist/cli
           if [[ "${{ matrix.os }}" == darwin ]]; then
             python3 ./scripts/audit-release.py --require-connect-license --require-obfuscated "$desktop_archive" "$cli_archive"
           elif [[ "${{ matrix.os }}" == windows ]]; then
-            "$PYTHON" scripts/audit-release.py --require-connect-license "$cli_archive"
+            "$PYTHON" scripts/audit-release.py --require-connect-license "$desktop_archive" "$cli_archive"
           else
             python3 ./scripts/audit-release.py --require-connect-license "$desktop_archive" "$cli_archive"
           fi
@@ -237,36 +248,49 @@ jobs:
           } finally {
             if ($restoreSshd) { Start-Service -Name sshd -ErrorAction Stop }
           }
-      - name: Install, restart, and uninstall the Windows bundle
+      - name: Install, restart, and uninstall the Windows bundles
         if: runner.os == 'Windows'
         shell: pwsh
         run: |
-          $archive = "nimote-connect-$env:RELEASE_VERSION-$env:PLATFORM"
-          $work = Join-Path $env:RUNNER_TEMP 'nimote-windows-bundle'
-          Expand-Archive -LiteralPath "dist/$archive.zip" -DestinationPath $work
-          $installer = Join-Path $work "$archive/install.ps1"
           $connect = Join-Path $env:LOCALAPPDATA 'NimoteConnect/nimoteconn.exe'
           $hostExecutable = Join-Path $env:LOCALAPPDATA 'NimoteHost/nimotehost.exe'
+          $guiExecutable = Join-Path $env:LOCALAPPDATA 'NimoteHost/nimoteconn-gui.exe'
           $config = Join-Path $env:APPDATA 'nimote-connect'
           $sid = [Security.Principal.WindowsIdentity]::GetCurrent().User.Value
           $task = "NimoteConnect-$sid"
-          if ((Test-Path -LiteralPath $connect) -or (Test-Path -LiteralPath $hostExecutable) -or
-              (Test-Path -LiteralPath $config) -or
-              (Get-ScheduledTask -TaskName $task -ErrorAction SilentlyContinue)) {
-            throw 'The bundle smoke test requires a disposable runner without Nimote installed'
-          }
-          try {
-            & $installer -DeferLogin
-            Get-ScheduledTask -TaskName $task -ErrorAction Stop | Out-Null
-            & $connect restart
-            if ($LASTEXITCODE -ne 0) { throw 'Could not restart the Connect scheduled task' }
-            & $connect wait-ready
-            if ($LASTEXITCODE -ne 0) { throw 'Connect failed to become ready after restart' }
-          } finally {
-            & $installer -Uninstall
-          }
-          if ((Test-Path -LiteralPath $connect) -or (Get-ScheduledTask -TaskName $task -ErrorAction SilentlyContinue)) {
-            throw 'The Connect executable or scheduled task remained after uninstall'
+          $bundles = @(
+            @{ Name = "nimote-connect-$env:RELEASE_VERSION-$env:PLATFORM"; Path = "dist/cli/nimote-connect-$env:RELEASE_VERSION-$env:PLATFORM.zip"; Desktop = $false },
+            @{ Name = "nimote-connect-commercial-$env:RELEASE_VERSION-$env:PLATFORM"; Path = "dist/nimote-connect-commercial-$env:RELEASE_VERSION-$env:PLATFORM.zip"; Desktop = $true }
+          )
+          foreach ($bundle in $bundles) {
+            $work = Join-Path $env:RUNNER_TEMP ("nimote-windows-bundle-" + [guid]::NewGuid())
+            Expand-Archive -LiteralPath $bundle.Path -DestinationPath $work
+            $installer = Join-Path $work "$($bundle.Name)/install.ps1"
+            if ((Test-Path -LiteralPath $connect) -or (Test-Path -LiteralPath $hostExecutable) -or
+                (Test-Path -LiteralPath $guiExecutable) -or (Test-Path -LiteralPath $config) -or
+                (Get-ScheduledTask -TaskName $task -ErrorAction SilentlyContinue)) {
+              throw 'The bundle smoke test requires a disposable runner without Nimote installed'
+            }
+            try {
+              & $installer -DeferLogin
+              Get-ScheduledTask -TaskName $task -ErrorAction Stop | Out-Null
+              if ($bundle.Desktop -and -not (Test-Path -LiteralPath $guiExecutable -PathType Leaf)) {
+                throw 'The Windows desktop bundle did not install nimoteconn-gui.exe'
+              }
+              & $connect restart
+              if ($LASTEXITCODE -ne 0) { throw 'Could not restart the Connect scheduled task' }
+              & $connect wait-ready
+              if ($LASTEXITCODE -ne 0) { throw 'Connect failed to become ready after restart' }
+            } finally {
+              & $installer -Uninstall
+              Remove-Item -LiteralPath $work -Recurse -Force -ErrorAction SilentlyContinue
+              Remove-Item -LiteralPath $config -Recurse -Force -ErrorAction SilentlyContinue
+            }
+            if ((Test-Path -LiteralPath $connect) -or (Test-Path -LiteralPath $hostExecutable) -or
+                (Test-Path -LiteralPath $guiExecutable) -or
+                (Get-ScheduledTask -TaskName $task -ErrorAction SilentlyContinue)) {
+              throw 'The Connect executable, Host executable, desktop app, or scheduled task remained after uninstall'
+            }
           }
       - name: Test upgrades from legacy and Community Host
         if: runner.os != 'Windows'
@@ -297,7 +321,8 @@ jobs:
           name: nimote-connect-commercial-${{ env.RELEASE_VERSION }}-${{ matrix.os }}-${{ matrix.arch }}
           path: |
             dist/nimote-connect-commercial-*.tar.gz*
+            dist/nimote-connect-commercial-*.zip*
             dist/cli/nimote-connect-*.tar.gz*
-            dist/nimote-connect-*.zip*
+            dist/cli/nimote-connect-*.zip*
           if-no-files-found: error
           overwrite: true

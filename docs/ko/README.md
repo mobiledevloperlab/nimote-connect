@@ -25,8 +25,8 @@ Nimote Connect는 NimoteCode와 함께 사용하는 오픈 소스 서비스입�
 | 운영체제 | 아키텍처 | 패키지 |
 | --- | --- | --- |
 | macOS | Apple Silicon `arm64`, Intel `amd64` | CLI 및 데스크톱 에디션 `.tar.gz` |
-| Linux | `amd64`, `arm64` | CLI `.tar.gz`. systemd 사용자 세션 필요 |
-| Windows | `amd64`(x64), `arm64` | CLI `.zip`. PowerShell로 설치하며 로그인한 계정의 백그라운드 작업으로 실행 |
+| Linux | `amd64`, `arm64` | CLI 및 데스크톱 에디션 `.tar.gz`. systemd 사용자 세션 필요 |
+| Windows | `amd64`(x64), `arm64` | CLI 및 데스크톱 에디션 `.zip`. PowerShell로 설치하며 로그인한 계정의 백그라운드 작업으로 실행 |
 
 macOS에서 로컬 설치, 업그레이드, 롤백을 검증했으며 Intel 빌드는 Rosetta에서 검증했습니다. Linux와 Windows의 CLI 패키지는 교차 컴파일했습니다. 각 운영체제의 네이티브 환경 검증과 공식 클라이언트에서의 전체 연결 과정 검증은 아직 남아 있습니다.
 

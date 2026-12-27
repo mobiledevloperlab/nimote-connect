@@ -2,7 +2,7 @@
 
 [English](status.en.md) · [发布说明](releases/v1.2.4.md)
 
-此版本固定使用 NimoteHost 2.5.3。发布构建支持 macOS、Linux 和 Windows 的 amd64 与 arm64 目标，Windows 提供 CLI 安装包。桌面包需要目标平台的构建环境。
+此版本固定使用 NimoteHost 2.5.3。发布构建支持 macOS、Linux 和 Windows 的 amd64 与 arm64 目标，所有平台均提供 CLI 与桌面包。桌面包需要目标平台的构建环境。
 
 - 从公开源码快照运行了 `make check`，覆盖文档链接、Go 模块校验、Go 测试和静态检查。
 - Linux AMD64 CLI 与桌面包、Windows AMD64 CLI 和 macOS ARM64 CLI 通过本地打包与归档审计，覆盖两个程序、版本、目标平台、校验清单和许可证。

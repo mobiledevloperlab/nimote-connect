@@ -36,7 +36,9 @@ class ReleasePublisherTests(unittest.TestCase):
     def test_archive_set_and_checksums_must_match_selected_version(self):
         version = "1.2.4"
         archives = list(PUBLISH["expected_archives"](version))
-        self.assertEqual(len(archives), 10)
+        self.assertEqual(len(archives), 12)
+        self.assertIn("nimote-connect-commercial-1.2.4-windows-amd64.zip", archives)
+        self.assertIn("nimote-connect-commercial-1.2.4-windows-arm64.zip", archives)
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
             for name in archives:
@@ -45,7 +47,7 @@ class ReleasePublisherTests(unittest.TestCase):
                 (root / (name + ".sha256")).write_text(
                     f"{hashlib.sha256(content).hexdigest()}  {name}\n", encoding="utf-8"
                 )
-            self.assertEqual(len(PUBLISH["verify_assets"](root, version)), 20)
+            self.assertEqual(len(PUBLISH["verify_assets"](root, version)), 24)
             with self.assertRaisesRegex(ValueError, "Build assets do not match"):
                 PUBLISH["verify_assets"](root, "1.2.5")
             (root / archives[0]).write_bytes(b"modified")

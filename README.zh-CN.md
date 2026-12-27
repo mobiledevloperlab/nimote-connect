@@ -2,7 +2,7 @@
 
 [English](README.md)
 
-Nimote Connect 为 macOS 和 Linux 提供两个按用户运行的服务，并提供 Windows x64 和 ARM64 CLI 安装包。Connect 负责设备绑定和可选的公网连接。随附的 Host 复用 [NimoteHost Community](https://github.com/mobiledevloperlab/nimotehost) 核心，并加入 GitHub Issue 编排。已有 SSH 和用户自有 Tailscale 连接可以继续使用 Host RPC。
+Nimote Connect 为 macOS、Linux 和 Windows 提供两个按用户运行的服务及 CLI 与桌面包。Connect 负责设备绑定和可选的公网连接。随附的 Host 复用 [NimoteHost Community](https://github.com/mobiledevloperlab/nimotehost) 核心，并加入 GitHub Issue 编排。已有 SSH 和用户自有 Tailscale 连接可以继续使用 Host RPC。
 
 当前源码版本为 **Nimote Connect 1.2.4**，固定使用 NimoteHost 2.5.3。详见 [发布说明](docs/releases/v1.2.4.md) 和 [验收范围](docs/status.md)。
 
@@ -24,7 +24,7 @@ Nimote Connect 为 macOS 和 Linux 提供两个按用户运行的服务，并提
 
 ## 连接
 
-安装桌面包后，运行 `nimoteconn gui --connect` 选择连接方式。已有 SSH 可在绑定前使用。绑定后可在「连接」页启用公网连接，也可运行 `nimoteconn remote-access enable`。公网连接默认关闭。macOS 需要启用「远程登录」，Linux 需要启动本机 OpenSSH 服务。
+安装桌面包后，macOS 和 Linux 运行 `nimoteconn gui --connect`，Windows 运行 `nimoteconn.exe gui --connect` 选择连接方式。已有 SSH 可在绑定前使用。绑定后可在「连接」页启用公网连接，也可运行 `nimoteconn remote-access enable`。公网连接默认关闭。macOS 需要启用「远程登录」，Linux 和 Windows 需要启动本机 OpenSSH 服务。
 
 ```sh
 nimoteconn doctor

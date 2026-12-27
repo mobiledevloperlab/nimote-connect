@@ -213,10 +213,23 @@ jobs:
           }
           go test -count=1 ./internal/cli ./internal/daemon ./internal/hostservice ./internal/auth
           if ($LASTEXITCODE -ne 0) { throw 'Windows CLI, daemon, service, or auth tests failed' }
-          $env:NIMOTE_TEST_ISOLATED_SSH = '1'
-          $env:TS_DEBUG_ALWAYS_USE_DERP = 'true'
-          go test -count=1 -v -run '^TestHostKeysDaemonStartup$' ./internal/daemon
-          if ($LASTEXITCODE -ne 0) { throw 'Windows SSH tunnel test failed' }
+          $sshd = Get-Service -Name sshd -ErrorAction SilentlyContinue
+          $restoreSshd = $sshd.Status -eq 'Running'
+          try {
+            if ($restoreSshd) {
+              Stop-Service -Name sshd -ErrorAction Stop
+              $sshd.WaitForStatus('Stopped', [TimeSpan]::FromSeconds(30))
+            }
+            $env:NIMOTE_TEST_ISOLATED_SSH = '1'
+            $env:TS_DEBUG_ALWAYS_USE_DERP = 'true'
+            go test -count=1 -v -run '^TestHostKeysDaemonStartup$' ./internal/daemon
+            if ($LASTEXITCODE -ne 0) {
+              Get-NetTCPConnection -LocalPort 22 -State Listen -ErrorAction SilentlyContinue
+              throw 'Windows SSH tunnel test failed'
+            }
+          } finally {
+            if ($restoreSshd) { Start-Service -Name sshd -ErrorAction Stop }
+          }
       - name: Install, restart, and uninstall the Windows bundle
         if: runner.os == 'Windows'
         shell: pwsh

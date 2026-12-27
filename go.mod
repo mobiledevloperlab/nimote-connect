@@ -4,7 +4,7 @@ go 1.27.4
 
 require (
 	github.com/frankban/quicktest v1.14.6
-	github.com/fxamacker/cbor/v2 v2.9.3
+	github.com/fxamacker/cbor/v2 v2.10.0
 	github.com/google/go-cmp v0.7.0
 	github.com/mobiledevloperlab/nimotehost v0.0.0-20261226055533-91a338682654
 	github.com/tailscale/tailcat v0.7.0

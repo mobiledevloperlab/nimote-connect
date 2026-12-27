@@ -1,4 +1,4 @@
-# インストールと接続
+# Nimote Connect のインストールと SSH 接続
 
 [English](../en/install.md) · [简体中文](../zh/install.md) · [Español](../es/install.md) · **日本語** · [한국어](../ko/install.md)
 

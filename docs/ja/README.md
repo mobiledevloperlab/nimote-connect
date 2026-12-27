@@ -6,7 +6,7 @@
 
 Nimote Connect は、NimoteCode と連携するオープンソースのサービスです。開発用コンピューターに Connect と Host をインストールすると、対応するクライアントからワークスペースを開き、変更の確認、操作の承認、作業の再開ができます。プロジェクトファイルと作業ツリーは開発用コンピューターに保存され、エージェントもそこで動作します。
 
-[ダウンロードとリリースノート](https://github.com/mobiledevloperlab/nimote-connect/releases) · [インストールと接続](install.md)
+[ダウンロードとリリースノート](https://github.com/mobiledevloperlab/nimote-connect/releases) · [インストールと接続](install.md) · [NimoteCode の設定ガイド](https://nimotecode.com/ja/docs/connect)
 
 ## 主な機能
 

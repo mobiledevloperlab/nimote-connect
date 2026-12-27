@@ -6,7 +6,7 @@
 
 Nimote Connect es un servicio de código abierto que complementa a NimoteCode. Instala Connect y Host en tu equipo para abrir el espacio de trabajo desde un cliente compatible, revisar cambios, gestionar aprobaciones y retomar tareas. Los archivos del proyecto, los árboles de trabajo y los agentes permanecen en tu equipo.
 
-[Descargas y notas de versión](https://github.com/mobiledevloperlab/nimote-connect/releases) · [Instalación y conexión](install.md)
+[Descargas y notas de versión](https://github.com/mobiledevloperlab/nimote-connect/releases) · [Instalación y conexión](install.md) · [Guía de configuración de NimoteCode](https://nimotecode.com/es/docs/connect)
 
 ## Qué puedes hacer
 

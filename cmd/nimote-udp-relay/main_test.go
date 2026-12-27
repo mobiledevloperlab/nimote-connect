@@ -18,6 +18,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/mobiledevloperlab/nimote-connect/internal/privatefile"
 	"github.com/mobiledevloperlab/nimote-connect/internal/thirdparty/tailcat"
 	"tailscale.com/derp"
 	"tailscale.com/derp/derphttp"
@@ -77,6 +78,9 @@ func TestWorkerCommandAllocatesThroughHTTPS(t *testing.T) {
 	if err = os.WriteFile(keyPath, encoded, 0600); err != nil {
 		t.Fatal(err)
 	}
+	if err = privatefile.Secure(keyPath, 0o600); err != nil {
+		t.Fatal(err)
+	}
 	socket, err := net.ListenUDP("udp4", &net.UDPAddr{IP: net.IPv4(127, 0, 0, 1)})
 	if err != nil {
 		t.Fatal(err)
@@ -98,6 +102,9 @@ func TestWorkerCommandAllocatesThroughHTTPS(t *testing.T) {
 			// Windows has no os.Process.Signal(os.Interrupt).
 			_ = cmd.Process.Kill()
 			_ = cmd.Wait()
+			if t.Failed() {
+				t.Logf("worker stderr: %s", output.String())
+			}
 			return
 		}
 		_ = cmd.Process.Signal(os.Interrupt)

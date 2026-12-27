@@ -48,7 +48,7 @@ The `all` command builds CLI executables for macOS, Linux, and Windows on
 amd64 and arm64. The example packages the macOS arm64 desktop bundle.
 
 Use a native desktop SDK for GUI bundles. On Linux install the C compiler,
-Mesa GL and X.Org development packages. Select --cli-only to build a
+Mesa GL, X.Org, Wayland and xkbcommon development packages. Select --cli-only to build a
 headless bundle, including on a different build OS. Standalone binaries use
 `nimote-connect-<os>-<arch>` and `nimotehost-<os>-<arch>` with `.exe` on Windows.
 The CLI archive uses `nimote-connect-<version>-<os>-<arch>.tar.gz` or `.zip`

@@ -6,7 +6,7 @@
 
 ## 构建
 
-需要 Go 1.27.4 和 Python 3。构建 macOS 发布版前运行 `go install mvdan.cc/garble@v0.18.0`。桌面包需要目标平台的图形构建环境。Linux 桌面构建还需要 C 编译器、Mesa GL 和 X.Org 开发包。
+需要 Go 1.27.4 和 Python 3。构建 macOS 发布版前运行 `go install mvdan.cc/garble@v0.18.0`。桌面包需要目标平台的图形构建环境。Linux 桌面构建还需要 C 编译器、Mesa GL、X.Org、Wayland 和 xkbcommon 开发包。
 
 在仓库根目录执行：
 

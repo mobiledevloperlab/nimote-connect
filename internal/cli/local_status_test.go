@@ -55,7 +55,7 @@ func TestDoctorReportsLocalChecksWithoutBindingSecrets(t *testing.T) {
 		t.Fatal(err)
 	}
 	check("bound", true)
-	if err := os.Chmod(filepath.Join(dir, "device-binding.json"), 0o644); err != nil {
+	if err := os.WriteFile(filepath.Join(dir, "device-binding.json"), []byte("{}"), 0o600); err != nil {
 		t.Fatal(err)
 	}
 	check("unreadable", false)

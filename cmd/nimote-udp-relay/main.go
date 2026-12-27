@@ -19,6 +19,7 @@ import (
 	"syscall"
 	"time"
 
+	"github.com/mobiledevloperlab/nimote-connect/internal/privatefile"
 	"github.com/mobiledevloperlab/nimote-connect/internal/thirdparty/tailcat"
 	"tailscale.com/derp/derphttp"
 	"tailscale.com/net/netmon"
@@ -26,7 +27,7 @@ import (
 )
 
 func main() {
-	keyFile := flag.String("key", "", "private node key file (0600)")
+	keyFile := flag.String("key", "", "private node key file (owner only)")
 	show := flag.Bool("print-public", false, "print public discovery identity from the existing key")
 	create := flag.Bool("init-key", false, "create a new private key file and print the public identity")
 	derpURL := flag.String("derp", "", "HTTPS DERP URL in the advertised home region")
@@ -43,6 +44,11 @@ func main() {
 		if err != nil {
 			log.Fatal(err)
 		}
+		if err = privatefile.Secure(*keyFile, 0o600); err != nil {
+			_ = f.Close()
+			_ = os.Remove(*keyFile)
+			log.Fatal(err)
+		}
 		if _, err = f.Write(encoded); err != nil {
 			log.Fatal(err)
 		}
@@ -53,7 +59,7 @@ func main() {
 		return
 	}
 	info, err := os.Stat(*keyFile)
-	if err != nil || !info.Mode().IsRegular() || info.Mode().Perm()&0077 != 0 || info.Size() > 512 {
+	if err != nil || !privatefile.IsPrivate(*keyFile, info) || info.Size() > 512 {
 		log.Fatal("private key requires an owner-only regular file")
 	}
 	data, err := os.ReadFile(*keyFile)

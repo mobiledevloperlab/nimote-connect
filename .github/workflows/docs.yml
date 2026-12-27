@@ -6,11 +6,13 @@ on:
     paths:
       - '**/*.md'
       - 'docs/**'
+      - 'test/test_docs.py'
       - '.github/workflows/docs.yml'
   pull_request:
     paths:
       - '**/*.md'
       - 'docs/**'
+      - 'test/test_docs.py'
       - '.github/workflows/docs.yml'
 
 permissions:

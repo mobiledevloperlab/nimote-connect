@@ -2,11 +2,11 @@
 
 [English](../../README.md) · **简体中文** · [Español](../es/README.md) · [日本語](../ja/README.md) · [한국어](../ko/README.md)
 
-**从手机连回自己的开发电脑，继续终端、代码和 AI 开发任务。**
+**在手机上通过 SSH 访问开发电脑的终端，继续 AI 编程会话。**
 
-Nimote Connect 是配合 NimoteCode 使用的开源连接与开发服务。你可以在 Mac、Linux 或 Windows 上运行 Host，从兼容的客户端连接这台电脑，查看会话、操作终端、检查改动，或继续已有的开发任务。项目文件和工作区保存在开发电脑上，Agent 也在这台电脑上运行。
+Nimote Connect 是配合 NimoteCode 使用的开源连接与开发服务。你可以在 macOS、Linux 或 Windows 上运行 Host，从兼容的客户端连接电脑，查看会话、操作终端、检查 Git 改动，或继续使用 Codex、Claude Code 和 OpenCode。项目文件和工作区保存在开发电脑上，Agent 也在这台电脑上运行。
 
-[下载与版本说明](https://github.com/mobiledevloperlab/nimote-connect/releases) · [安装与连接](install.md)
+[下载与版本说明](https://github.com/mobiledevloperlab/nimote-connect/releases) · [安装与连接](install.md) · [NimoteCode 配置指南](https://nimotecode.com/zh/docs/connect)
 
 ## 你可以用它做什么
 
@@ -30,7 +30,7 @@ Nimote Connect 是配合 NimoteCode 使用的开源连接与开发服务。你�
 | Linux | `amd64`、`arm64` | 命令行 `.tar.gz`，需要 systemd 用户会话 |
 | Windows | `amd64`（x64）、`arm64` | 命令行 `.zip`，通过 PowerShell 安装，后台任务在当前用户登录时运行 |
 
-这些是项目当前的打包范围。macOS 安装、升级和回滚已通过本地制品验收，其中 Intel 版通过 Rosetta 验证。Linux 和 Windows 当前有命令行交叉构建产物，原生平台验收以及正式客户端的完整连接流程仍待验证。
+GitHub Actions 在各平台的原生 runner 上构建安装包，在 macOS 和 Linux 上检查从旧版及社区版 Host 升级的流程，在 Windows 上检查安装、重启和卸载。已发布的安装包及客户端验证范围以各版本的发布说明为准。
 
 ## 开源代码
 

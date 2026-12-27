@@ -1,12 +1,12 @@
 # Nimote Connect
 
+**Remote SSH access to your terminal and AI coding sessions from your phone.**
+
+Nimote Connect is an open-source companion for NimoteCode on macOS, Linux, and Windows. Connect to your development computer over SSH to open a terminal, review Git changes, handle approvals, and resume Codex, Claude Code, or OpenCode sessions. Your project files, worktrees, and agents stay on your computer.
+
 **English** · [简体中文](docs/zh/README.md) · [Español](docs/es/README.md) · [日本語](docs/ja/README.md) · [한국어](docs/ko/README.md)
 
-**Connect to your development computer from your phone and pick up your terminal and AI coding sessions.**
-
-Nimote Connect is an open source companion for NimoteCode. It installs Connect and Host on your development computer. Use a compatible NimoteCode client to open your workspace, review changes, handle approvals, and resume work. Your project files, worktrees, and agents stay on your computer.
-
-[Downloads and release notes](https://github.com/mobiledevloperlab/nimote-connect/releases) · [Installation and connection](docs/en/install.md)
+[Download Nimote Connect](https://github.com/mobiledevloperlab/nimote-connect/releases) · [Install and connect over SSH](docs/en/install.md) · [NimoteCode setup guide](https://nimotecode.com/docs/connect)
 
 ## What you can do
 
@@ -28,7 +28,7 @@ Pick the archive for your system and architecture and verify it with the matchin
 | Linux | `amd64`, `arm64` | CLI `.tar.gz`, requires a systemd user session |
 | Windows | `amd64` (x64), `arm64` | CLI `.zip` with a PowerShell installer and per-user background tasks |
 
-Install, upgrade, and rollback were tested locally on macOS, with the Intel build tested under Rosetta. Linux and Windows CLI builds were cross-compiled. Native platform validation and the full connection flow with the official client are still pending.
+GitHub Actions builds packages on native runners. It checks legacy and Community Host upgrades on macOS and Linux, and install, restart, and uninstall on Windows. See the notes for each release for its published packages and client validation.
 
 ## Source code
 

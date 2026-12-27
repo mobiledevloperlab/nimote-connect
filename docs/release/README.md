@@ -4,7 +4,7 @@
 
 ## 自动构建
 
-将源码、依赖或构建配置推送到默认分支后，**Build and test** 运行测试并构建 macOS、Linux 和 Windows 的 amd64 / arm64 安装包。macOS 和 Linux 提供 CLI 与桌面包，Windows 提供 CLI 包。在 Actions 对应运行的 **Artifacts** 下载制品和校验值。
+将源码、依赖或构建配置推送到默认分支后，**Build and test** 运行测试并构建 macOS、Linux 和 Windows 的 amd64 / arm64 安装包。所有平台均提供 CLI 与桌面包；Windows 使用 ZIP 包。在 Actions 对应运行的 **Artifacts** 下载制品和校验值。
 
 只改文档时，**Check documentation** 校验链接，构建工作流不会触发。默认分支构建直接使用 `internal/buildinfo/release-version.txt` 中的版本。其他分支和拉取请求的制品带 `-ci.<运行号>` 后缀。候选版可从默认分支手动运行 **Build and test** 并输入 `release_version`，例如 `1.2.4-rc.1`。
 
@@ -30,10 +30,10 @@
 
 已安装的 NimoteCode 客户端和官网下载页读取 `https://nimotecode.com/downloads/nimote-connect/releases.json` 静态发行清单，而不是每次直接查询 GitHub。仅创建 GitHub Release 不会让旧客户端看到新版本。
 
-1. 发布稳定版后，确认官网清单已经包含新版本和六个 CLI 目标：
+1. 发布稳定版后，确认官网清单已经包含新版本、六个 CLI 目标和六个桌面目标：
    ```sh
    curl -fsSL https://nimotecode.com/downloads/nimote-connect/releases.json | \
-     python3 -c 'import json,sys; d=json.load(sys.stdin); print(sorted({p["version"] for p in d["packages"]}))'
+     python3 -c 'import json,sys; d=json.load(sys.stdin); p=[x for x in d["packages"] if x["version"]==sys.argv[1]]; print(sorted({(x["packageType"], x["os"] + "-" + x["arch"]) for x in p}))' 1.2.4
    ```
 2. 官网发布工作流会接收 `nimote-connect-release` 事件并定时每 15 分钟刷新清单；如在发布仓库的 Actions secrets 中配置 `NIMOTE_SITE_DISPATCH_TOKEN`（对官网仓库有写权限的令牌），会在创建稳定版 Release 后立即触发。也可以在官网仓库手动运行 **Deploy NimoteCode-OFFICAL SITE to Pages** 立即刷新。
 3. 在 `https://nimotecode.com/downloads/nimote-connect/releases.json` 确认出现新版本之前，不得认为发布已经对用户完成。还要在客户端确认更新提示/设备版本显示为预期版本；如设备列表仍显示旧值，启用公网连接并刷新设备列表使 Connect 重新注册。

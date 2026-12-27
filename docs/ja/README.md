@@ -25,8 +25,8 @@ Nimote Connect は、NimoteCode と連携するオープンソースのサービ
 | OS | アーキテクチャ | パッケージ |
 | --- | --- | --- |
 | macOS | Apple シリコン `arm64`、Intel `amd64` | CLI 版とデスクトップ版の `.tar.gz` |
-| Linux | `amd64`、`arm64` | CLI 版 `.tar.gz`。systemd のユーザーセッションが必要 |
-| Windows | `amd64`（x64）、`arm64` | CLI 版 `.zip`。PowerShell でインストールし、ログイン中のユーザーのバックグラウンドタスクとして実行 |
+| Linux | `amd64`、`arm64` | CLI 版とデスクトップ版の `.tar.gz`。systemd のユーザーセッションが必要 |
+| Windows | `amd64`（x64）、`arm64` | CLI 版とデスクトップ版の `.zip`。PowerShell でインストールし、ログイン中のユーザーのバックグラウンドタスクとして実行 |
 
 macOS ではインストール、更新、ロールバックをローカルで確認済みです。Intel 版は Rosetta で確認しました。Linux と Windows の CLI 版はクロスビルド済みです。各 OS のネイティブ環境での検証と、正式クライアントでの一連の接続検証は今後の予定です。
 

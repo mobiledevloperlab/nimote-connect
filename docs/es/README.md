@@ -25,8 +25,8 @@ Selecciona el paquete de tu sistema y arquitectura y verifícalo con el archivo 
 | Plataforma | Arquitecturas | Paquete |
 | --- | --- | --- |
 | macOS | Apple silicon `arm64`, Intel `amd64` | `.tar.gz` en ediciones CLI y escritorio |
-| Linux | `amd64`, `arm64` | `.tar.gz` de línea de comandos, requiere una sesión de usuario de systemd |
-| Windows | `amd64` (x64), `arm64` | `.zip` de línea de comandos con instalador PowerShell y tareas en segundo plano por usuario |
+| Linux | `amd64`, `arm64` | `.tar.gz` en ediciones CLI y escritorio, requiere una sesión de usuario de systemd |
+| Windows | `amd64` (x64), `arm64` | `.zip` en ediciones CLI y escritorio con instalador PowerShell y tareas en segundo plano por usuario |
 
 La instalación, la actualización y la vuelta a la versión anterior se probaron localmente en macOS. El paquete Intel se probó mediante Rosetta. Los paquetes de Linux y Windows se compilaron de forma cruzada. Quedan pendientes las pruebas nativas y la validación del flujo completo de conexión con el cliente oficial.
 

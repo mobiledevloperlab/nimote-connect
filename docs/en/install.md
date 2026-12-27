@@ -9,7 +9,7 @@ Choose an archive for your system and architecture. Before extracting it, compar
 ## Install and pair
 
 1. Extract the archive on the development computer. Run `./install.sh` on macOS or Linux, or `.\install.ps1` in PowerShell on Windows, as your regular user. This installs Connect and Host.
-2. For desktop bundles, run `~/.local/bin/nimoteconn gui --connect` after installation and choose a connection method. CLI bundles prompt for a device code by default. To install for existing SSH and pair later, use `./install.sh --defer-login` or `.\install.ps1 -DeferLogin`. Upgrade as the original user to retain an existing binding. To require an existing binding, use `./install.sh --skip-login` or `.\install.ps1 -SkipLogin`.
+2. For desktop bundles, run `~/.local/bin/nimoteconn gui --connect` on macOS or Linux, or `%LOCALAPPDATA%\NimoteConnect\nimoteconn.exe gui --connect` on Windows, after installation and choose a connection method. CLI bundles prompt for a device code by default. To install for existing SSH and pair later, use `./install.sh --defer-login` or `.\install.ps1 -DeferLogin`. Upgrade as the original user to retain an existing binding. To require an existing binding, use `./install.sh --skip-login` or `.\install.ps1 -SkipLogin`.
 3. Enable OpenSSH on the development computer. On macOS, open **System Settings → General → Sharing → Remote Login**. On Linux and Windows, start OpenSSH Server.
 
 ## Connect from NimoteCode

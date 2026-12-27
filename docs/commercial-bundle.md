@@ -48,11 +48,13 @@ The `all` command builds CLI executables for macOS, Linux, and Windows on
 amd64 and arm64. The example packages the macOS arm64 desktop bundle.
 
 Use a native desktop SDK for GUI bundles. On Linux install the C compiler,
-Mesa GL, X.Org, Wayland and xkbcommon development packages. Select --cli-only to build a
+Mesa GL, X.Org, Wayland and xkbcommon development packages. On Windows use
+MSYS2 MinGW-w64 on amd64 or the clangarm64 toolchain on ARM64. Select --cli-only to build a
 headless bundle, including on a different build OS. Standalone binaries use
 `nimote-connect-<os>-<arch>` and `nimotehost-<os>-<arch>` with `.exe` on Windows.
-The CLI archive uses `nimote-connect-<version>-<os>-<arch>.tar.gz` or `.zip`
-on Windows, with a matching `.sha256` sidecar. The bundled Host has its own BUILD.json
+CLI archives use `nimote-connect-<version>-<os>-<arch>.tar.gz` or `.zip`
+on Windows, and desktop archives use `nimote-connect-commercial-<version>-<os>-<arch>.tar.gz`
+or `.zip` on Windows, each with a matching `.sha256` sidecar. The bundled Host has its own BUILD.json
 and checksum manifest. The root manifest identifies the Connect executable
 and includes checksums for both programs.
 

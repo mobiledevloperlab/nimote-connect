@@ -62,7 +62,7 @@ sudo /usr/sbin/sshd -T | awk '$1 == "port" || $1 == "listenaddress"'
 
 ### Windows
 
-Windows 可安装 Tailscale 与 OpenSSH Server，并用第二台 tailnet 设备验证 SSH。Windows 使用 CLI 安装包。若部署支持绑定设备同步，可通过 CLI 配置，也可先走直接 SSH 检查 Host。[Tailscale 的 Windows 安装](https://tailscale.com/docs/install/windows) · [Microsoft OpenSSH Server](https://learn.microsoft.com/en-us/windows-server/administration/openssh/openssh_install_firstuse)
+Windows 可安装 Tailscale 与 OpenSSH Server，并用第二台 tailnet 设备验证 SSH。Windows 提供 CLI 与桌面安装包。若部署支持绑定设备同步，可通过 GUI 或 CLI 配置，也可先走直接 SSH 检查 Host。[Tailscale 的 Windows 安装](https://tailscale.com/docs/install/windows) · [Microsoft OpenSSH Server](https://learn.microsoft.com/en-us/windows-server/administration/openssh/openssh_install_firstuse)
 
 ```powershell
 Get-Service sshd

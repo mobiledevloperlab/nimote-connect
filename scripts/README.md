@@ -13,9 +13,9 @@
 | probe-packaged-agents.py | 用隔离配置测试制品内 Host 启动已安装的原生 Agent。 |
 | install.sh / install.ps1 | 随包分发，由正常用户运行，管理两项本地服务及升级回滚。 |
 
-构建公开地址默认取自 [control-plane-url.txt](../config/control-plane-url.txt)。测试可用 --control-plane-url 指定对应的 HTTPS 地址。--development 创建没有内置地址的开发程序，打包器会拒绝该程序。目标 CLI 支持 Darwin、Linux 和 Windows 的 amd64、arm64。Windows 使用 `--cli-only` 打包为 ZIP。构建和打包版本须相同，二进制及其 .build.json 一起传递。
+构建公开地址默认取自 [control-plane-url.txt](../config/control-plane-url.txt)。测试可用 --control-plane-url 指定对应的 HTTPS 地址。--development 创建没有内置地址的开发程序，打包器会拒绝该程序。目标 CLI 支持 Darwin、Linux 和 Windows 的 amd64、arm64。Windows 的 CLI 与桌面包均使用 ZIP：默认生成含桌面的商业包，加 `--cli-only` 生成纯 CLI 包。构建和打包版本须相同，二进制及其 .build.json 一起传递。
 
-默认在 `dist/<os>-<arch>/` 生成 `nimote-connect-<os>-<arch>` 和 `nimotehost-<os>-<arch>`，Windows 可执行文件加 `.exe`。CLI 发布包使用 `nimote-connect-<version>-<os>-<arch>.tar.gz`，Windows 包使用 `.zip`。每个归档附带同名的 `.sha256` 校验文件。
+默认在 `dist/<os>-<arch>/` 生成 `nimote-connect-<os>-<arch>` 和 `nimotehost-<os>-<arch>`，Windows 可执行文件加 `.exe`。CLI 发布包使用 `nimote-connect-<version>-<os>-<arch>.tar.gz`，Windows 包使用 `.zip`；桌面发布包使用 `nimote-connect-commercial-<version>-<os>-<arch>.tar.gz`，Windows 同样使用 `.zip`。每个归档附带同名的 `.sha256` 校验文件。
 
 升级商业包内的 Host 时，同步更新 [Host 版本](../config/host-release-version.txt)、[源码提交](../config/host-source-revision.txt) 和 Go 模块依赖。构建、打包和 CI 使用同一个 Host 版本生成与校验 `<host-version>+connect.<connect-version>`。
 
